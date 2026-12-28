@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LEGATIX // Oficina Futurista Multiagente</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Orbitron:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/ui/styles.css" />
+</head>
+<body>
+  <div class="ambient-backdrop" aria-hidden="true"></div>
+
+  <!-- HEADER ARCHITECTURAL FUTURISTA CON LOGO LEGATIX ARRIBA -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="live-pill">
+        <span class="pulse-dot" id="ws-dot"></span>
+        <span id="ws-label">CONECTANDO...</span>
+      </div>
+      <div class="title-block">
+        <h1>LEGATIX <span class="gold-slash">//</span> OFICINA MULTIAGENTE</h1>
+        <p class="subtitle">EL ESTÁNDAR DEFINITIVO · GERENCIA · MARKETING · ADMINISTRACIÓN · VENTAS · CALIDAD · DESARROLLO TECNOLÓGICO</p>
+      </div>
+    </div>
+
+    <div class="topbar-center">
+      <div class="legatix-crest" title="LEGATIX · El estándar definitivo">
+        <div class="crest-halo"></div>
+        <img src="/assets/logos/legatix.jpg" alt="Logo Legatix" />
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <div class="hud-counters">
+        <div class="hud-pill">
+          <span>REELS</span>
+          <strong id="stat-reels">0 / 15</strong>
+        </div>
+        <div class="hud-pill">
+          <span>POSTS</span>
+          <strong id="stat-posts">0 / 10</strong>
+        </div>
+        <div class="hud-pill">
+          <span>HISTORIAS</span>
+          <strong id="stat-historias">0 / 10</strong>
+        </div>
+        <div class="hud-pill hud-pill-warn">
+          <span>POR AUTORIZAR</span>
+          <strong id="stat-pendientes">0</strong>
+        </div>
+        <div class="hud-pill hud-pill-fin">
+          <span>BALANCE</span>
+          <strong id="stat-balance">$0</strong>
+        </div>
+      </div>
+      <button class="btn-gold" id="btn-rutina-total" type="button">⚡ RUTINA 5 MARCAS</button>
+    </div>
+  </header>
+
+  <!-- NAVEGACIÓN POR MÓDULOS -->
+  <nav class="module-nav" id="module-nav">
+    <button class="module-btn active" data-module="oficina" type="button">🏢 OFICINA <small>ver qué hacen los agentes</small></button>
+    <button class="module-btn" data-module="clientes" type="button">👥 CLIENTES <small>fichas técnicas y pagos</small></button>
+    <button class="module-btn" data-module="desarrollo" type="button">💻 DESARROLLO TECNOLÓGICO <small>portafolio detallado de aplicaciones</small></button>
+  </nav>
+
+  <div class="module active" id="mod-oficina">
+
+  <!-- CONTENEDOR PRINCIPAL (SOLO OFICINA + TELEMETRÍA EN VIVO) -->
+  <main class="office-layout">
+    <!-- CENTRO: ESCENA FUTURISTA REALISTA CON ESCRITORIOS EN TIEMPO REAL -->
+    <section class="glass-panel office-hero-panel">
+      <div class="panel-head">
+        <div>
+          <span class="eyebrow">VISTA ESPACIAL EN VIVO</span>
+          <h2>OFICINA FUTURISTA LEGATIX</h2>
+        </div>
+        <div class="hero-badges">
+          <span class="chip-cyan">IG · TikTok · Facebook</span>
+          <span class="chip-lock">🔒 Autorización obligatoria</span>
+        </div>
+      </div>
+
+      <!-- ESCENA VISUAL CON HOTSPOTS INTERACTIVOS SOBRE CADA ESCRITORIO -->
+      <div class="office-scene-frame" id="office-scene-frame">
+        <img src="/assets/legatix_office_scene.jpg?v=2" alt="Oficina Futurista Legatix" class="office-scene-img" />
+        <div class="holo-screens-layer" id="main-holo-screens" aria-hidden="true"></div>
+
+        <!-- CONDUCTOS HOLOGRÁFICOS DE DELEGACIÓN -->
+        <svg class="holo-beams" viewBox="0 0 1000 562" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="beamCyan" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#d9b166" />
+              <stop offset="50%" stop-color="#38e8ff" />
+              <stop offset="100%" stop-color="#0ea5e9" />
+            </linearGradient>
+            <filter id="glowBeam">
+              <feGaussianBlur stdDeviation="3.5" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
+          <!-- Gerencia -> Coord. Marketing -->
+          <path id="beam-gerencia-marketing" class="beam-path" d="M 500 315 Q 390 325 295 348" />
+          <!-- Gerencia -> Coord. Administración -->
+          <path id="beam-gerencia-administracion" class="beam-path" d="M 500 315 Q 610 325 705 348" />
+          <!-- Gerencia -> Coord. Ventas -->
+          <path id="beam-gerencia-ventas" class="beam-path" d="M 500 320 Q 340 385 215 440" />
+          <!-- Gerencia -> Coord. Desarrollo Tecnológico -->
+          <path id="beam-gerencia-desarrollo" class="beam-path" d="M 500 325 L 500 442" />
+          <!-- Marketing -> Calidad -->
+          <path id="beam-marketing-calidad" class="beam-path" d="M 295 365 Q 540 455 785 435" />
+          <!-- Administración -> Calidad -->
+          <path id="beam-administracion-calidad" class="beam-path" d="M 705 365 Q 760 400 785 435" />
+        </svg>
+
+        <!-- HOTSPOT 1: GERENCIA GENERAL (MESA CENTRAL BAJO EL ARCO Y LOGO LEGATIX) -->
+        <button class="desk-node node-gerencia" id="desk-director" data-dept="gerencia" type="button">
+          <div class="node-head">
+            <span class="node-led" id="led-director"></span>
+            <span class="node-tag">HQ · GERENCIA</span>
+          </div>
+          <strong>Director de Gerencia</strong>
+          <span class="node-task" id="desk-task-director">Listo para emitir órdenes</span>
+        </button>
+
+        <!-- HOTSPOT 2: COORDINADOR DE MARKETING (MESA MEDIA IZQUIERDA) -->
+        <button class="desk-node node-marketing" id="desk-coord_marketing" data-dept="marketing" type="button">
+          <div class="node-head">
+            <span class="node-led" id="led-coord_marketing"></span>
+            <span class="node-tag">DEP-MKT · 4 AGENTES</span>
+          </div>
+          <strong>Coord. de Marketing</strong>
+          <span class="node-task" id="desk-task-coord_marketing">En espera de Gerencia</span>
+        </button>
+
+        <!-- HOTSPOT 3: COORDINADOR DE ADMINISTRACIÓN (MESA MEDIA DERECHA) -->
+        <button class="desk-node node-admin" id="desk-coord_administracion" data-dept="administracion" type="button">
+          <div class="node-head">
+            <span class="node-led" id="led-coord_administracion"></span>
+            <span class="node-tag">DEP-ADM · FINANZAS</span>
+          </div>
+          <strong>Coord. de Administración</strong>
+          <span class="node-task" id="desk-task-coord_administracion">Control financiero activo</span>
+        </button>
+
+        <!-- HOTSPOT 4: COORDINADOR DE VENTAS (MESA FRONTAL IZQUIERDA) -->
+        <button class="desk-node node-ventas" id="desk-coord_ventas" data-dept="ventas" type="button">
+          <div class="node-head">
+            <span class="node-led" id="led-coord_ventas"></span>
+            <span class="node-tag">DEP-VTA · COMERCIAL</span>
+          </div>
+          <strong>Coord. de Ventas</strong>
+          <span class="node-task" id="desk-task-coord_ventas">Embudo comercial listo</span>
+        </button>
+
+        <!-- HOTSPOT 5: AUDITOR DE CALIDAD (MESA FRONTAL DERECHA) -->
+        <button class="desk-node node-calidad" id="desk-calidad" data-dept="calidad" type="button">
+          <div class="node-head">
+            <span class="node-led" id="led-calidad"></span>
+            <span class="node-tag">DEP-QA · AUDITORÍA</span>
+          </div>
+          <strong>Depto. de Calidad</strong>
+          <span class="node-task" id="desk-task-calidad">Supervisión transversal activa</span>
+        </button>
+
+        <!-- HOTSPOT: DESARROLLO TECNOLÓGICO -->
+        <button class="desk-node node-desarrollo" id="desk-coord_desarrollo" data-dept="desarrollo" type="button">
+          <div class="node-head">
+            <span class="node-led" id="led-coord_desarrollo"></span>
+            <span class="node-tag">DEP-DEV · APPS</span>
+          </div>
+          <strong>Desarrollo Tecnológico</strong>
+          <span class="node-task" id="desk-task-coord_desarrollo">Portafolio de aplicaciones</span>
+        </button>
+
+        <!-- CINTA HOLOGRÁFICA INFERIOR DE FLUJO -->
+        <div class="scene-ticker" id="scene-ticker">
+          <span class="ticker-dot"></span>
+          <span id="conduit-label">GERENCIA LISTA · HAZ CLIC EN CUALQUIER ESCRITORIO O EMITE UNA ORDEN ABAJO</span>
+        </div>
+      </div>
+
+      <!-- CONSOLA DE ORDEN ÚNICA DESDE GERENCIA -->
+      <form class="gerencia-console" id="order-form">
+        <div class="console-header">
+          <strong>🏛️ CONSOLA DE GERENCIA · ORDEN ÚNICA</strong>
+          <span>Gerencia recibe tu directiva y la baja automáticamente a los Coordinadores de Marketing, Administración y Ventas (auditado por Calidad).</span>
+        </div>
+        <div class="console-row">
+          <select id="order-marca" aria-label="Marca objetivo">
+            <option value="todas">Todas las marcas (5)</option>
+          </select>
+          <select id="order-modo" aria-label="Volumen">
+            <option value="rutina_marca">Rutina diaria de la marca (todos los formatos)</option>
+            <option value="un_reel">1 Reel rápido</option>
+            <option value="un_post">1 Post rápido</option>
+            <option value="un_carrusel">1 Carrusel</option>
+            <option value="una_historia">1 Historia</option>
+            <option value="rutina_completa">Rutina completa de las 5 marcas (todos los formatos)</option>
+          </select>
+        </div>
+        <div class="console-row-input">
+          <input
+            type="text"
+            id="order-text"
+            placeholder="Orden para Gerencia: ej. Campaña de alto impacto para fin de semana..."
+            autocomplete="off"
+          />
+          <button type="submit" class="btn-gold">DESPACHAR ORDEN →</button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <!-- ZONA DETALLADA DE LOS 5 DEPARTAMENTOS -->
+  <!-- OFICINA ADYACENTE DEL DEPARTAMENTO (se abre al hacer clic en una coordinación) -->
+  <section class="glass-panel dept-office hidden" id="dept-office">
+    <div class="dept-office-head" id="office-hero"></div>
+    <div class="office-scene-frame dept-scene" id="dept-scene">
+      <img id="dept-scene-img" class="office-scene-img" alt="Oficina del departamento" />
+      <div class="holo-screens-layer" id="dept-holo-screens" aria-hidden="true"></div>
+      <div id="dept-nodes"></div>
+    </div>
+  </section>
+
+  <!-- ESTACIÓN DE TRABAJO (panel que se abre al hacer clic en un escritorio) -->
+  <section class="glass-panel departments-workspace" id="departamentos-panel">
+        <div class="drawer-bar" id="drawer-bar">
+      <strong id="drawer-title">Estación de trabajo</strong>
+      <div class="drawer-actions">
+        <button class="btn-outline" id="drawer-order" type="button">✎ Dar orden directa</button>
+        <button class="btn-back-office" id="drawer-close" type="button">✕ Cerrar</button>
+      </div>
+    </div>
+    
+
+    <div class="dept-tabs-bar" id="dept-tabs-bar">
+      <button class="dept-tab active" data-dept="marketing" type="button">
+        📣 Marketing <span class="tab-count" id="tab-cnt-mkt">0</span>
+      </button>
+      <button class="dept-tab" data-dept="gerencia" type="button">
+        🏛️ Gerencia
+      </button>
+      <button class="dept-tab" data-dept="administracion" type="button">
+        💰 Administración (Finanzas)
+      </button>
+      <button class="dept-tab" data-dept="ventas" type="button">
+        💼 Ventas <span class="tab-count" id="tab-cnt-vta">0</span>
+      </button>
+      <button class="dept-tab" data-dept="calidad" type="button">
+        🛡️ Calidad (Auditoría) <span class="tab-count" id="tab-cnt-qa">0</span>
+      </button>
+      <button class="dept-tab" data-dept="desarrollo" type="button">
+        💻 Desarrollo Tecnológico <span class="tab-count" id="tab-cnt-dev">0</span>
+      </button>
+    </div>
+
+    <!-- TAB 1: MARKETING (COORDINADOR + 4 ESPECIALISTAS + SALA DE AUTORIZACIÓN) -->
+    <div class="dept-view active" id="view-marketing">
+      <div class="mkt-agents-strip">
+        <article class="mini-agent" id="card-coord_marketing">
+          <div class="mini-head"><span>COORD</span><em class="st-pill" id="st-coord_marketing">EN ESPERA</em></div>
+          <strong>Coordinador Marketing</strong>
+          <p id="msg-coord_marketing">Recibe orden de Gerencia</p>
+          <div class="mini-bar"><div id="bar-coord_marketing"></div></div>
+        </article>
+        <article class="mini-agent" id="card-tendencias">
+          <div class="mini-head"><span>AG-01</span><em class="st-pill" id="st-tendencias">EN ESPERA</em></div>
+          <strong>Investigador Tendencias</strong>
+          <p id="msg-tendencias">Rastrea mercado y viralidad</p>
+          <div class="mini-bar"><div id="bar-tendencias"></div></div>
+        </article>
+        <article class="mini-agent" id="card-guionista">
+          <div class="mini-head"><span>AG-02</span><em class="st-pill" id="st-guionista">EN ESPERA</em></div>
+          <strong>Agente Guionista</strong>
+          <p id="msg-guionista">Reels + copies IG/TT/FB</p>
+          <div class="mini-bar"><div id="bar-guionista"></div></div>
+        </article>
+        <article class="mini-agent" id="card-graficas">
+          <div class="mini-head"><span>AG-03</span><em class="st-pill" id="st-graficas">EN ESPERA</em></div>
+          <strong>Creador de Gráficas</strong>
+          <p id="msg-graficas">Logo y colores corporativos</p>
+          <div class="mini-bar"><div id="bar-graficas"></div></div>
+        </article>
+        <article class="mini-agent mini-agent-lock" id="card-publicador">
+          <div class="mini-head"><span>AG-04 🔒</span><em class="st-pill st-esperando" id="st-publicador">BLOQUEADO</em></div>
+          <strong>Agente Publicador</strong>
+          <p id="msg-publicador">Espera autorización de Javier</p>
+          <div class="mini-bar"><div id="bar-publicador"></div></div>
+        </article>
+      </div>
+
+      <!-- PANEL DE PROGRAMACIÓN DIARIA (CORTE < 5:00 PM · FRANJA 06:00 - 21:30) -->
+      <div class="schedule-banner" id="schedule-panel">
+        <div class="schedule-info">
+          <strong>🗓️ PROGRAMACIÓN DIARIA · CORTE ANTES DE LAS 5:00 PM</strong>
+          <span id="schedule-summary">Cargando estado de programación diaria...</span>
+          <small class="schedule-window-note">Franja oficial de publicación: <strong>06:00 AM a 09:30 PM (21:30)</strong> · Nunca después de las 9:30 PM · Incluye horarios nocturnos (19:30, 20:40).</small>
+        </div>
+        <div class="schedule-controls">
+          <label class="sched-toggle">
+            <input type="checkbox" id="sched-auto-chk" checked />
+            <span>Auto-generar</span>
+          </label>
+          <input type="time" id="sched-auto-hora" value="15:30" max="16:45" min="06:00" aria-label="Hora de inicio automático" />
+          <button class="btn-outline" id="btn-sched-save" type="button">Guardar</button>
+          <button class="btn-gold" id="btn-generar-manana" type="button">🗓️ Generar parrilla mañana</button>
+        </div>
+      </div>
+
+      <div class="approval-bar">
+        <div class="approval-title">
+          <strong>🔒 SALA DE AUTORIZACIÓN Y CALENDARIO DE PUBLICACIONES</strong>
+          <span>Nada se programa ni sale a Instagram, TikTok o Facebook sin tu autorización expresa.</span>
+        </div>
+        <div class="filter-pills" id="filter-tabs">
+          <select id="mkt-marca-filter" class="mkt-brand-select" aria-label="Filtrar por marca">
+            <option value="todas">Todas las marcas</option>
+          </select>
+          <button class="filter-pill active" data-estado="pendiente_autorizacion" type="button">
+            Pendientes (<span id="badge-pendientes">0</span>)
+          </button>
+          <button class="filter-pill" data-estado="programado" type="button">
+            Programadas (<span id="badge-programadas">0</span>)
+          </button>
+          <button class="filter-pill" data-estado="publicado" type="button">
+            Publicadas (<span id="badge-publicadas">0</span>)
+          </button>
+          <button class="filter-pill" data-estado="todos" type="button">Todas</button>
+        </div>
+      </div>
+
+      <div class="format-tabs" id="format-tabs">
+        <button class="format-tab active" data-formato="reel" type="button">🎬 Reels <span id="fmt-reel">0</span></button>
+        <button class="format-tab" data-formato="post" type="button">🖼️ Posts y Carruseles <span id="fmt-post">0</span></button>
+        <button class="format-tab" data-formato="historia" type="button">⏱️ Historias <span id="fmt-historia">0</span></button>
+        <button class="format-tab" data-formato="todos" type="button">Todos</button>
+      </div>
+
+      <div class="pieces-grid" id="pieces-grid"></div>
+    </div>
+
+    <!-- TAB 2: GERENCIA -->
+    <div class="dept-view" id="view-gerencia">
+      <div class="kpi-grid" id="gerencia-kpis"></div>
+      <div class="two-col-detail">
+        <div class="sub-card">
+          <h3>Alertas Estratégicas</h3>
+          <ul class="clean-list" id="gerencia-alertas"></ul>
+        </div>
+        <div class="sub-card">
+          <h3>Últimas Órdenes Emitidas por Gerencia</h3>
+          <div class="records-list" id="gerencia-ordenes"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: ADMINISTRACIÓN (FINANZAS) -->
+    <div class="dept-view" id="view-administracion">
+      <div class="subtabs" id="admin-subtabs">
+        <button class="subtab active" data-sub="personal" type="button">👤 Finanzas Personales</button>
+        <button class="subtab" data-sub="legatix" type="button">🏢 Finanzas Legatix (Corporativa)</button>
+        <button class="subtab" data-sub="clientes" type="button">📊 Presupuestos de Empresas</button>
+        <button class="subtab" data-sub="general" type="button">🧾 Resumen General</button>
+      </div>
+
+      <!-- SUBPESTAÑA: FINANZAS PERSONALES -->
+      <div class="subview active" id="sub-personal">
+        <div class="agent-banner">
+          <div><span class="eyebrow">ENCARGADO · FINANZAS PERSONALES</span><strong>Finanzas Personales</strong>
+            <p>Conoce tus ingresos, gastos y deudas. Pregúntale cómo y cuándo pagar.</p></div>
+          <button class="nameplate" data-agente="fin_personal" type="button"><strong>Finanzas Personales</strong><em>✎ Dar orden directa</em></button>
+        </div>
+        <div class="kpi-grid" id="personal-kpis"></div>
+        <div class="two-col-detail">
+          <div class="sub-card">
+            <h3>Registrar ingreso / gasto personal</h3>
+            <form class="inline-form" id="pers-form">
+              <select id="pers-tipo"><option value="ingreso">Ingreso (+)</option><option value="gasto">Gasto (-)</option></select>
+              <input type="number" step="0.01" min="0.01" id="pers-monto" placeholder="Monto USD" required />
+              <input type="text" id="pers-categoria" placeholder="Categoría (Salario, Comida, Renta...)" required />
+              <input type="text" id="pers-concepto" placeholder="Concepto" required />
+              <button type="submit" class="btn-gold">REGISTRAR</button>
+            </form>
+            <h3 class="mt-16">Agregar deuda</h3>
+            <form class="inline-form" id="deuda-form">
+              <input type="text" id="deuda-acreedor" placeholder="Acreedor (banco, persona...)" required />
+              <input type="text" id="deuda-concepto" placeholder="Concepto (préstamo...)" required />
+              <input type="number" step="0.01" min="0.01" id="deuda-saldo" placeholder="Saldo total adeudado" required />
+              <input type="number" step="0.01" min="0" id="deuda-cuota" placeholder="Cuota mínima mensual" required />
+              <input type="number" step="0.1" min="0" id="deuda-tasa" placeholder="Tasa anual % (opcional)" />
+              <input type="number" min="1" max="31" id="deuda-dia" placeholder="Día de pago (1-31)" required />
+              <button type="submit" class="btn-gold">AGREGAR DEUDA</button>
+            </form>
+          </div>
+          <div class="sub-card">
+            <h3>Plan de pago recomendado</h3>
+            <div class="plan-panel" id="plan-panel"></div>
+            <h3 class="mt-16">Mis deudas</h3>
+            <div class="records-list" id="deudas-lista"></div>
+          </div>
+        </div>
+        <div class="chat-box" data-agente="fin_personal" data-marca="javier_castellano">
+          <div class="chat-head">💬 Conversa con Finanzas Personales — ya conoce todos tus datos</div>
+          <div class="chat-log"></div>
+          <form class="chat-form"><input type="text" placeholder="Ej: ¿cuánto debo? ¿cómo debo pagarlo? · gasto 25 almuerzo" required /><button type="submit" class="btn-gold">PREGUNTAR</button></form>
+        </div>
+      </div>
+
+      <!-- SUBPESTAÑA: FINANZAS LEGATIX -->
+      <div class="subview" id="sub-legatix">
+        <div class="agent-banner">
+          <div><span class="eyebrow">ENCARGADO · FINANZAS CORPORATIVAS</span><strong>Finanzas Legatix</strong>
+            <p>Lleva ingresos, gastos y presupuesto de Legatix como empresa.</p></div>
+          <button class="nameplate" data-agente="fin_legatix" type="button"><strong>Finanzas Legatix</strong><em>✎ Dar orden directa</em></button>
+        </div>
+        <div class="kpi-grid" id="legatix-kpis"></div>
+        <div class="two-col-detail">
+          <div class="sub-card">
+            <h3>Registrar movimiento de Legatix</h3>
+            <form class="inline-form" id="leg-form">
+              <select id="leg-tipo"><option value="ingreso">Ingreso (+)</option><option value="gasto">Gasto (-)</option></select>
+              <input type="number" step="0.01" min="0.01" id="leg-monto" placeholder="Monto USD" required />
+              <input type="text" id="leg-categoria" placeholder="Categoría (Contratos, Nómina, Hosting...)" required />
+              <input type="text" id="leg-concepto" placeholder="Concepto" required />
+              <button type="submit" class="btn-gold">REGISTRAR Y AUDITAR</button>
+            </form>
+          </div>
+          <div class="sub-card"><h3>Libro de Legatix</h3><div class="records-list" id="legatix-ledger"></div></div>
+        </div>
+        <div class="chat-box" data-agente="fin_legatix" data-marca="legatix">
+          <div class="chat-head">💬 Conversa con Finanzas Legatix</div>
+          <div class="chat-log"></div>
+          <form class="chat-form"><input type="text" placeholder="Ej: ¿cómo va el presupuesto? · últimos movimientos · ingreso 1200 contrato" required /><button type="submit" class="btn-gold">PREGUNTAR</button></form>
+        </div>
+      </div>
+
+      <!-- SUBPESTAÑA: PRESUPUESTOS DE EMPRESAS -->
+      <div class="subview" id="sub-clientes">
+        <div class="agent-banner">
+          <div><span class="eyebrow">ENCARGADO · PRESUPUESTOS DE CLIENTES</span><strong>Presupuestos de Clientes</strong>
+            <p>Controla el presupuesto de Servigrúa Las Mercedes, La Clínica del Ring y ABBA Import.</p></div>
+          <button class="nameplate" data-agente="presupuestos_clientes" type="button"><strong>Presupuestos de Clientes</strong><em>✎ Dar orden directa</em></button>
+        </div>
+        <div class="clientes-cards" id="clientes-cards"></div>
+        <div class="two-col-detail">
+          <div class="sub-card">
+            <h3>Registrar movimiento de un cliente</h3>
+            <form class="inline-form" id="cli-form">
+              <select id="cli-marca"></select>
+              <select id="cli-tipo"><option value="gasto">Gasto (-)</option><option value="ingreso">Ingreso (+)</option></select>
+              <input type="number" step="0.01" min="0.01" id="cli-monto" placeholder="Monto USD" required />
+              <input type="text" id="cli-categoria" placeholder="Categoría (Pauta, Repuestos...)" required />
+              <input type="text" id="cli-concepto" placeholder="Concepto" required />
+              <button type="submit" class="btn-gold">REGISTRAR Y AUDITAR</button>
+            </form>
+          </div>
+          <div class="sub-card"><h3>Libro de clientes</h3><div class="records-list" id="clientes-ledger"></div></div>
+        </div>
+        <div class="chat-box" data-agente="presupuestos_clientes" data-marca="servigrua_las_mercedes">
+          <div class="chat-head">💬 Conversa con Presupuestos de Clientes</div>
+          <div class="chat-log"></div>
+          <form class="chat-form"><input type="text" placeholder="Ej: ¿qué cliente va más gastado? · estado de presupuestos" required /><button type="submit" class="btn-gold">PREGUNTAR</button></form>
+        </div>
+      </div>
+
+      <!-- SUBPESTAÑA: RESUMEN GENERAL -->
+      <div class="subview" id="sub-general">
+      <div class="kpi-grid" id="finanzas-kpis"></div>
+      <div class="two-col-detail">
+        <div class="sub-card">
+          <h3>Registrar Movimiento Financiero</h3>
+          <form class="inline-form" id="fin-form">
+            <select id="fin-marca" required></select>
+            <select id="fin-tipo">
+              <option value="ingreso">Ingreso (+)</option>
+              <option value="gasto">Gasto (-)</option>
+            </select>
+            <input type="text" id="fin-categoria" placeholder="Categoría (ej. Ventas, Pauta, Taller)" required />
+            <input type="text" id="fin-concepto" placeholder="Concepto detallado" required />
+            <input type="number" step="0.01" min="0.01" id="fin-monto" placeholder="Monto USD" required />
+            <button type="submit" class="btn-gold">REGISTRAR Y AUDITAR</button>
+          </form>
+
+          <h3 class="mt-16">Presupuestos Mensuales por Marca</h3>
+          <div class="budgets-list" id="finanzas-presupuestos"></div>
+        </div>
+
+        <div class="sub-card">
+          <h3>Libro de Movimientos Financieros</h3>
+          <div class="records-list" id="finanzas-movimientos"></div>
+        </div>
+      </div>
+    </div>
+
+        </div><!-- /view-administracion -->
+
+    <div class="dept-view" id="view-desarrollo">
+      <div class="kpi-grid" id="apps-kpis"></div>
+      <div class="sub-card">
+        <h3>Registrar aplicación</h3>
+        <form class="inline-form app-form" id="app-form">
+          <input type="text" id="app-nombre" placeholder="Nombre de la aplicación" required />
+          <select id="app-estado">
+            <option value="por_hacer">📝 Por hacer</option>
+            <option value="en_desarrollo">🛠️ En desarrollo</option>
+            <option value="desarrollada">✅ Ya desarrollada</option>
+          </select>
+          <input type="text" id="app-stack" placeholder="Stack / tecnologías (ej. Next.js, Supabase)" />
+          <select id="app-marca"></select>
+          <input type="text" id="app-descripcion" placeholder="Descripción breve" />
+          <select id="app-prioridad">
+            <option value="media">Prioridad media</option>
+            <option value="alta">Prioridad alta</option>
+            <option value="baja">Prioridad baja</option>
+          </select>
+          <input type="text" id="app-repo" placeholder="URL del repositorio (opcional)" />
+          <input type="text" id="app-prod" placeholder="URL en producción (opcional)" />
+          <button type="submit" class="btn-gold">GUARDAR APLICACIÓN</button>
+        </form>
+      </div>
+      <div class="app-board" id="app-board"></div>
+    </div>
+
+    <!-- TAB 4: VENTAS -->
+    <div class="dept-view" id="view-ventas">
+      <div class="kpi-grid" id="ventas-kpis"></div>
+      <div class="two-col-detail">
+        <div class="sub-card">
+          <h3>Registrar Nuevo Prospecto / Oportunidad</h3>
+          <form class="inline-form" id="venta-form">
+            <select id="venta-marca" required></select>
+            <input type="text" id="venta-cliente" placeholder="Nombre del cliente / empresa" required />
+            <input type="text" id="venta-canal" placeholder="Canal (Instagram DM, WhatsApp, TikTok)" value="Instagram DM / WhatsApp" required />
+            <input type="text" id="venta-oferta" placeholder="Producto o servicio cotizado" required />
+            <input type="number" step="1" min="1" id="venta-valor" placeholder="Valor estimado USD" required />
+            <button type="submit" class="btn-gold">CREAR OPORTUNIDAD</button>
+          </form>
+        </div>
+        <div class="sub-card">
+          <h3>Embudo Comercial (al cerrar, reporta ingreso a Administración)</h3>
+          <div class="records-list" id="ventas-lista"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 5: CALIDAD -->
+    <div class="dept-view" id="view-calidad">
+      <div class="kpi-grid" id="calidad-kpis"></div>
+      <div class="sub-card">
+        <h3>Registro de Auditorías de Calidad (Marketing · Administración · Cumplimiento)</h3>
+        <div class="audits-grid" id="calidad-auditorias"></div>
+      </div>
+    </div>
+  </section>
+
+  </div><!-- /mod-oficina -->
+
+  <!-- MÓDULO DE CLIENTES -->
+  <div class="module" id="mod-clientes">
+    <section class="glass-panel clientes-module">
+      <div class="panel-head">
+        <div>
+          <span class="eyebrow">MÓDULO DE CLIENTES</span>
+          <h2>FICHAS TÉCNICAS DE CLIENTES</h2>
+        </div>
+        <span class="chip-gold" id="cli-resumen-chip">3 clientes</span>
+      </div>
+      <div class="clientes-layout">
+        <div class="cliente-list" id="cliente-list"></div>
+        <div class="cliente-detail" id="cliente-detail"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- MÓDULO DETALLADO DE DESARROLLO TECNOLÓGICO -->
+  <div class="module" id="mod-desarrollo">
+    <section class="glass-panel dev-module">
+      <div class="panel-head">
+        <div>
+          <span class="eyebrow">DEP-DEV · CENTRO DE INGENIERÍA Y SOFTWARE</span>
+          <h2>DEPARTAMENTO DE DESARROLLO TECNOLÓGICO</h2>
+        </div>
+        <div class="dev-head-actions">
+          <span class="chip-gold" id="dev-resumen-chip">1 aplicación</span>
+          <button class="btn-gold" id="btn-dev-nueva-app" type="button">＋ NUEVA APLICACIÓN</button>
+        </div>
+      </div>
+
+      <div class="kpi-grid dev-kpi-grid" id="dev-kpis"></div>
+
+      <div class="subtabs" id="dev-subtabs">
+        <button class="subtab active" data-devsub="fichas" type="button">🗂️ Fichas Técnicas Detalladas</button>
+        <button class="subtab" data-devsub="tablero" type="button">📋 Tablero Global (Estados)</button>
+        <button class="subtab" data-devsub="planificador" type="button">🧭 Planificador y Asistente IA</button>
+      </div>
+
+      <!-- SUBVISTA 1: CATÁLOGO + FICHA TÉCNICA COMPLETA -->
+      <div class="subview active" id="dev-sub-fichas">
+        <div class="dev-filter-bar">
+          <input type="text" id="dev-search" placeholder="🔍 Buscar por nombre, stack, base de datos, módulo o rubro..." />
+          <select id="dev-filter-estado">
+            <option value="todos">Todos los estados</option>
+            <option value="desarrollada">✅ Ya desarrolladas</option>
+            <option value="en_desarrollo">🛠️ En desarrollo</option>
+            <option value="por_hacer">📝 Por hacer</option>
+            <option value="mantenimiento">🔧 Mantenimiento</option>
+          </select>
+          <select id="dev-filter-marca">
+            <option value="todas">Todas las empresas / marcas</option>
+          </select>
+        </div>
+        <div class="dev-layout">
+          <div class="dev-app-list" id="dev-app-list"></div>
+          <div class="dev-app-detail" id="dev-app-detail"></div>
+        </div>
+      </div>
+
+      <!-- SUBVISTA 2: TABLERO GLOBAL KANBAN -->
+      <div class="subview" id="dev-sub-tablero">
+        <div class="dev-kanban" id="dev-kanban"></div>
+      </div>
+
+      <!-- SUBVISTA 3: PLANIFICADOR + CHAT IA GEMINI -->
+      <div class="subview" id="dev-sub-planificador">
+        <div class="agent-banner">
+          <div>
+            <span class="eyebrow">ENCARGADO · PLANIFICACIÓN E INGENIERÍA</span>
+            <strong>Planificador de Desarrollo (Gemini IA)</strong>
+            <p>Conoce la arquitectura, módulos, tareas pendientes y valor comercial de todas tus aplicaciones.</p>
+          </div>
+          <button class="nameplate" data-agente="planificador_dev" type="button">
+            <strong>Planificador de Desarrollo</strong><em>✎ Dar orden directa</em>
+          </button>
+        </div>
+        <div class="two-col-detail">
+          <div class="sub-card">
+            <h3>Hoja de Ruta Global Priorizada</h3>
+            <div class="records-list" id="dev-roadmap-global"></div>
+          </div>
+          <div class="sub-card">
+            <div class="chat-box" data-agente="planificador_dev" style="margin-top:0">
+              <div class="chat-head">💬 Conversa con el Planificador de Desarrollo — conoce todo tu portafolio</div>
+              <div class="chat-log"></div>
+              <form class="chat-form">
+                <input type="text" placeholder="Ej: ¿qué me falta terminar? · propón módulos para Legatix Med · nueva app Legatix Comerc" required />
+                <button type="submit" class="btn-gold">CONSULTAR</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- MODAL DE INSPECCIÓN Y AUTORIZACIÓN -->
+  <div class="modal-backdrop hidden" id="piece-modal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <button class="modal-close" id="modal-close" type="button" aria-label="Cerrar">✕</button>
+      <div class="modal-body">
+        <div class="modal-visual-col">
+          <div class="mock-canvas" id="modal-canvas"></div>
+          <div class="modal-char-strip" id="modal-char-strip"></div>
+          <div class="modal-swatches" id="modal-swatches"></div>
+        </div>
+        <div class="modal-info-col">
+          <div class="modal-meta-top">
+            <span class="eyebrow" id="modal-piece-id">PZA-0000</span>
+            <span class="st-pill" id="modal-piece-status">PENDIENTE</span>
+            <span class="qa-pill" id="modal-qa-pill">QA 100/100</span>
+          </div>
+          <h3 id="modal-title">Título</h3>
+          <p class="modal-brand-line" id="modal-brand-line"></p>
+
+          <div class="modal-tabs">
+            <button class="m-tab active" data-mtab="guion" type="button">Guion y Escenas</button>
+            <button class="m-tab" data-mtab="copies" type="button">Copies (IG · TT · FB)</button>
+            <button class="m-tab" data-mtab="tendencia" type="button">Tendencia</button>
+            <button class="m-tab" data-mtab="calidad" type="button">Auditoría QA</button>
+          </div>
+
+          <div class="modal-tab-content" id="modal-tab-content"></div>
+
+          <div class="modal-schedule-box" id="modal-schedule-box">
+            <label for="modal-schedule-input">🗓️ Hora de publicación (06:00 – 21:30):</label>
+            <div class="modal-schedule-row">
+              <input type="datetime-local" id="modal-schedule-input" />
+              <button class="btn-outline" id="btn-save-schedule" type="button">Guardar hora</button>
+            </div>
+            <small id="modal-schedule-msg" class="schedule-feedback"></small>
+          </div>
+
+          <div class="modal-revision-box" id="modal-revision-box">
+            <input type="text" id="revision-input" placeholder="Indica un ajuste para Guionista / Gráficas..." />
+            <button class="btn-outline" id="btn-pedir-ajuste" type="button">Pedir ajuste</button>
+          </div>
+
+          <div class="modal-actions" id="modal-actions">
+            <button class="btn-danger-ghost" id="btn-descartar" type="button">Descartar</button>
+            <button class="btn-outline" id="btn-publicar-ahora" type="button">⚡ Publicar ahora</button>
+            <button class="btn-gold btn-approve-lg" id="btn-autorizar-modal" type="button">
+              🗓️ AUTORIZAR Y PROGRAMAR
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DE ORDEN DIRECTA A UN AGENTE -->
+  <div class="modal-backdrop hidden" id="agent-modal" role="dialog" aria-modal="true">
+    <div class="modal-card agent-order-card">
+      <button class="modal-close" id="agent-modal-close" type="button" aria-label="Cerrar">✕</button>
+      <span class="eyebrow" id="agent-modal-code">ORDEN DIRECTA</span>
+      <h3 id="agent-modal-title" class="agent-modal-title">Agente</h3>
+      <p class="modal-brand-line" id="agent-modal-role"></p>
+      <form id="agent-order-form" class="agent-order-form">
+        <select id="agent-order-marca"></select>
+        <input type="text" id="agent-order-text" placeholder="Escribe la orden directa para este agente..." required />
+        <button type="submit" class="btn-gold" id="agent-order-send">ENVIAR ORDEN →</button>
+      </form>
+      <div class="agent-result" id="agent-result"></div>
+    </div>
+  </div>
+
+  <script src="/ui/app.js"></script>
+</body>
+</html>

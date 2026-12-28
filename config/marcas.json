@@ -1,0 +1,278 @@
+{
+  "sistema": {
+    "nombre": "LEGATIX - Oficina Multiagente",
+    "eslogan": "El estándar definitivo",
+    "requiere_autorizacion_previa": true,
+    "redes_objetivo": [
+      "instagram",
+      "tiktok",
+      "facebook"
+    ],
+    "cuota_diaria": {
+      "reels_por_marca": 3,
+      "posts_por_marca": 1,
+      "carruseles_por_marca": 1,
+      "historias_por_marca": 2,
+      "generar_version_prueba_reel": true,
+      "alcance": "por_marca"
+    },
+    "programacion": {
+      "activo": true,
+      "hora_corte": "17:00",
+      "hora_disparo_auto": "15:30",
+      "ventana_inicio": "06:00",
+      "ventana_fin": "21:30",
+      "desfase_marca_min": 8,
+      "horarios_por_tipo": {
+        "historia": [
+          "08:00",
+          "16:15"
+        ],
+        "post": [
+          "11:00"
+        ],
+        "carrusel": [
+          "18:15"
+        ],
+        "reel": [
+          "13:00",
+          "19:30",
+          "20:40"
+        ]
+      }
+    },
+    "departamentos": [
+      {
+        "id": "gerencia",
+        "codigo": "HQ-GER",
+        "nombre": "Gerencia",
+        "coordinador": "Director de Gerencia",
+        "rol": "Emite las órdenes estratégicas y delega hacia los coordinadores de Marketing, Administración y Ventas",
+        "agentes": [
+          "director"
+        ]
+      },
+      {
+        "id": "marketing",
+        "codigo": "DEP-MKT",
+        "nombre": "Marketing",
+        "coordinador": "Coordinador de Marketing",
+        "rol": "Recibe directivas de Gerencia y coordina Tendencias, Guionista, Gráficas y Publicador",
+        "agentes": [
+          "coord_marketing",
+          "tendencias",
+          "guionista",
+          "graficas",
+          "publicador"
+        ]
+      },
+      {
+        "id": "administracion",
+        "codigo": "DEP-ADM",
+        "nombre": "Administración",
+        "coordinador": "Coordinador de Administración",
+        "rol": "Control de finanzas, ingresos, gastos, flujo de caja y presupuestos por marca",
+        "agentes": [
+          "coord_administracion",
+          "fin_personal",
+          "fin_legatix",
+          "presupuestos_clientes"
+        ]
+      },
+      {
+        "id": "ventas",
+        "codigo": "DEP-VTA",
+        "nombre": "Ventas",
+        "coordinador": "Coordinador de Ventas",
+        "rol": "Gestión de leads, cotizaciones, embudo comercial y cierre de ventas por marca",
+        "agentes": [
+          "coord_ventas",
+          "ventas_digitales"
+        ]
+      },
+      {
+        "id": "calidad",
+        "codigo": "DEP-QA",
+        "nombre": "Calidad",
+        "coordinador": "Auditor de Calidad",
+        "rol": "Su única función: evaluar y supervisar que Gerencia, Marketing, Administración y Ventas trabajen correctamente y sin errores",
+        "agentes": [
+          "calidad"
+        ]
+      },
+      {
+        "id": "desarrollo",
+        "codigo": "DEP-DEV",
+        "nombre": "Desarrollo Tecnológico",
+        "coordinador": "Coordinador de Desarrollo",
+        "rol": "Guarda y controla todas tus aplicaciones: lo ya desarrollado, lo que puedes seguir desarrollando y lo que falta por hacer",
+        "agentes": [
+          "coord_desarrollo",
+          "apps_portafolio",
+          "planificador_dev"
+        ]
+      }
+    ]
+  },
+  "marcas": [
+    {
+      "id": "servigrua_las_mercedes",
+      "nombre": "Servigrúa Las Mercedes C.A.",
+      "tipo": "proyecto",
+      "logo_path": "assets/logos/servigrua_las_mercedes.jpg",
+      "personaje_path": "assets/personajes/servigrua_las_mercedes.jpg",
+      "vehiculo_path": "assets/personajes/servigrua_grua.jpg",
+      "personaje": {
+        "nombre": "Asesora Operativa Servigrúa",
+        "descripcion": "Mujer joven latina sonriente de cabello largo liso negro, actitud resolutiva y cercana.",
+        "vestimenta_base": "Polo azul marino con logo SERVIGRUAS LAS MERCEDES (rojo y amarillo) en el pecho, jeans azul oscuro, radio transmisor y tablet operativa (vestimenta y fondo adaptables según el tema manteniendo siempre el logo corporativo).",
+        "vehiculo_oficial": "Grúa plataforma blanca Chevrolet Unidad 02 con barra de luces ámbar/rojas, rines negros y rotulación oficial SERVIGRUA LAS MERCEDES · AUXILIO VIAL · A TODAS PARTES DEL PAIS."
+      },
+      "presupuesto_mensual_usd": 450,
+      "colores_corporativos": {
+        "primario": "#0B2C8A",
+        "secundario": "#F5D000",
+        "acento": "#D61A1F",
+        "fondo_claro": "#FFFFFF",
+        "fondo_oscuro": "#111111"
+      },
+      "identidad": {
+        "rif": "J-29394673-5",
+        "eslogan": "24 Horas - A todas partes del país",
+        "giro_comercial": "Empresa de grúas y auxilio vial 24 horas que transporta vehículos en plataforma en todo el occidente del país.",
+        "cobertura": "Todo el occidente del país (Maracaibo, Zulia y rutas occidentales) con traslados nacionales.",
+        "productos_servicios": [
+          "Auxilio vial 24 horas",
+          "Transporte de vehículos en grúa de plataforma",
+          "Traslados en todo el occidente del país"
+        ],
+        "contacto": [
+          "0414-6369723",
+          "0412-0757816"
+        ],
+        "ubicacion": "Cir. 3 al lado de K'uchos La Tres",
+        "estilo_visual": "Alto contraste, confiable, servicio de emergencia automotriz y transporte en plataforma 24/7"
+      }
+    },
+    {
+      "id": "la_clinica_del_ring",
+      "nombre": "La Clínica del Ring",
+      "tipo": "proyecto",
+      "logo_path": "assets/logos/la_clinica_del_ring.jpg",
+      "personaje_path": "assets/personajes/la_clinica_del_ring.jpg",
+      "personaje": {
+        "nombre": "Especialista La Clínica del Ring",
+        "descripcion": "Hombre adulto latino experto en taller automotriz, barba corta perfilada, presencia técnica y confiable.",
+        "vestimenta_base": "Gorra negra/dorada y polo negro con logo oficial La Clínica del Ring en el pecho, jeans azules y reloj negro (vestimenta y fondo adaptables al tema manteniendo siempre el logo corporativo)."
+      },
+      "presupuesto_mensual_usd": 400,
+      "colores_corporativos": {
+        "primario": "#E01E24",
+        "secundario": "#3F1B78",
+        "acento": "#FFB400",
+        "acento_secundario": "#F57C00",
+        "fondo_oscuro": "#161618",
+        "metalico": "#7A7A82",
+        "texto_claro": "#FFFFFF"
+      },
+      "identidad": {
+        "giro_comercial": "Taller especializado que restaura, repara y adapta rines para todo tipo de vehículos: carros, camiones, motocicletas y otros.",
+        "productos_servicios": [
+          "Restauración estética y estructural de rines",
+          "Reparación y rectificación de rines golpeados o doblados",
+          "Adaptación de rines para carros, camiones, motocicletas y vehículos especiales"
+        ],
+        "estilo_visual": "Deportivo automotriz, fibra de carbono, energía y precisión en rines para carros, camiones y motos"
+      }
+    },
+    {
+      "id": "abba_import",
+      "nombre": "ABBA Import CA",
+      "tipo": "proyecto",
+      "logo_path": "assets/logos/abba_import.jpg",
+      "personaje_path": "assets/personajes/abba_import.jpg",
+      "personaje": {
+        "nombre": "Presentador ABBA Import",
+        "descripcion": "Hombre joven latino sonriente, cabello corto con raya lateral y barba perfilada, energía comercial moderna.",
+        "vestimenta_base": "Polo azul rey con logo PR ABBA IMPORT CA en el pecho, jeans azules y deportivos blancos (vestimenta y fondo adaptables al tema manteniendo siempre el logo corporativo)."
+      },
+      "presupuesto_mensual_usd": 500,
+      "colores_corporativos": {
+        "fondo_oscuro": "#0B0736",
+        "primario": "#00B8F4",
+        "secundario": "#1E56E8",
+        "acento": "#FF5A1F",
+        "acento_calido": "#FF991F",
+        "texto_claro": "#FFFFFF"
+      },
+      "identidad": {
+        "giro_comercial": "Tienda de sector popular por departamentos con gran variedad y precios accesibles.",
+        "departamentos_tienda": [
+          "Quincallería",
+          "Ferretería",
+          "Juguetería",
+          "Hogar"
+        ],
+        "publico_objetivo": "Familias, compradores del día a día y clientes de sector popular que buscan variedad, soluciones prácticas y buenos hallazgos en un solo lugar.",
+        "estilo_visual": "Moderno, cercano, vibrante y dinámico en azul noche, cian y naranja; energía de tienda por departamentos popular"
+      }
+    },
+    {
+      "id": "legatix",
+      "nombre": "Legatix",
+      "tipo": "proyecto",
+      "logo_path": "assets/logos/legatix.jpg",
+      "personaje_path": "assets/personajes/legatix.jpg",
+      "personaje": {
+        "nombre": "Ejecutivo Legatix",
+        "descripcion": "Hombre joven latino ejecutivo de cabello corto con raya lateral y barba perfilada, presencia premium y tecnológica.",
+        "vestimenta_base": "Polo negro con emblema dorado Legatix en el pecho, pantalón chino beige y smartphone con sello dorado Legatix (vestimenta y fondo adaptables al tema manteniendo siempre el logo corporativo)."
+      },
+      "presupuesto_mensual_usd": 600,
+      "colores_corporativos": {
+        "primario": "#D9B166",
+        "dorado_brillo": "#F3D89B",
+        "dorado_oscuro": "#8C6828",
+        "fondo_oscuro": "#000000",
+        "texto_claro": "#F5E6C4"
+      },
+      "identidad": {
+        "eslogan": "El estándar definitivo",
+        "sitio_web": "https://legatix.pro",
+        "giro_comercial": "Infraestructura digital y software B2B orientado a la automatización, gestión y optimización de procesos empresariales.",
+        "soluciones": [
+          "Legatix Comerc: retail y ventas masivas (inventarios, cajas y comercios)",
+          "Legatix Agro: fincas y productoras (trazabilidad y logística rural)",
+          "Legatix Med: clínicas y consultorios médicos (administración clínica y farmacéutica)",
+          "Legatix Public: diseño web corporativo, presencia digital y creación de contenidos"
+        ],
+        "estilo_visual": "Premium, lujo sobrio, tecnológico B2B, dorado cepillado metálico sobre negro absoluto"
+      }
+    },
+    {
+      "id": "javier_castellano",
+      "nombre": "Javier Castellano",
+      "tipo": "marca_personal",
+      "logo_path": null,
+      "personaje_path": null,
+      "personaje": {
+        "nombre": "Javier Castellano",
+        "descripcion": "Marca personal ejecutiva de Javier Castellano, liderazgo y automatización con IA.",
+        "vestimenta_base": "Estilo ejecutivo elegante en azul rey y dorado (vestimenta y fondo adaptables según el contenido)."
+      },
+      "presupuesto_mensual_usd": 350,
+      "colores_corporativos": {
+        "primario": "#0F2B7A",
+        "azul_rey_brillo": "#1A45B8",
+        "secundario": "#D4AF37",
+        "dorado_claro": "#F2D272",
+        "fondo_oscuro": "#08143A",
+        "texto_claro": "#FFFFFF"
+      },
+      "identidad": {
+        "eslogan": "Estrategia · Liderazgo · Ejecución",
+        "estilo_visual": "Marca personal ejecutiva y elegante en azul rey con detalles dorados"
+      }
+    }
+  ]
+}

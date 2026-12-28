@@ -1,0 +1,40 @@
+services:
+  - type: web
+    name: legatix-oficina-multiagente
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python app.py
+    envVars:
+      - key: TZ
+        value: America/Caracas
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-flash-latest
+      - key: GEMINI_TOPE_DIARIO
+        value: "600"
+      - key: META_ACCESS_TOKEN
+        sync: false
+      - key: META_PAGE_ID_LEGATIX
+        sync: false
+      - key: META_IG_ID_LEGATIX
+        sync: false
+      - key: META_PAGE_ID_ABBA_IMPORT
+        sync: false
+      - key: META_IG_ID_ABBA_IMPORT
+        sync: false
+      - key: META_PAGE_ID_SERVIGRUA
+        sync: false
+      - key: META_IG_ID_SERVIGRUA
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: GHL_WEBHOOK_URL
+        sync: false

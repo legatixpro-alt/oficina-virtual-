@@ -1,0 +1,336 @@
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import time
+from typing import Any
+
+from aiohttp import WSMsgType, web
+
+from core.director import AgenteDirector
+from core.memory import BASE_DIR, OfficeMemory
+
+UI_DIR = BASE_DIR / "ui"
+ASSETS_DIR = BASE_DIR / "assets"
+
+
+class OficinaApp:
+    def __init__(self) -> None:
+        self.memory = OfficeMemory()
+        self.clientes_ws: set[web.WebSocketResponse] = set()
+        self.director = AgenteDirector(self.memory, self.broadcast)
+
+    async def broadcast(self, payload: dict[str, Any]) -> None:
+        if not self.clientes_ws:
+            return
+        mensaje = json.dumps(payload, ensure_ascii=False)
+        cerrados: list[web.WebSocketResponse] = []
+        for ws in list(self.clientes_ws):
+            try:
+                await ws.send_str(mensaje)
+            except Exception:
+                cerrados.append(ws)
+        for ws in cerrados:
+            self.clientes_ws.discard(ws)
+
+    async def handle_index(self, request: web.Request) -> web.StreamResponse:
+        return web.FileResponse(UI_DIR / "index.html")
+
+    async def handle_ws(self, request: web.Request) -> web.WebSocketResponse:
+        ws = web.WebSocketResponse(heartbeat=25)
+        await ws.prepare(request)
+        self.clientes_ws.add(ws)
+
+        await ws.send_str(
+            json.dumps(
+                {
+                    "tipo": "estado_inicial",
+                    **self.director.obtener_estado_completo(),
+                },
+                ensure_ascii=False,
+            )
+        )
+
+        try:
+            async for msg in ws:
+                if msg.type == WSMsgType.TEXT and msg.data == "ping":
+                    await ws.send_str(json.dumps({"tipo": "pong"}))
+        finally:
+            self.clientes_ws.discard(ws)
+        return ws
+
+    async def handle_estado(self, request: web.Request) -> web.Response:
+        return web.json_response(self.director.obtener_estado_completo())
+
+    # --- GERENCIA: ÓRDENES ---
+    async def handle_crear_orden(self, request: web.Request) -> web.Response:
+        data = await request.json()
+        marca_id = str(data.get("marca_id") or "todas")
+        instruccion = str(data.get("instruccion") or "Rutina diaria interdepartamental").strip()
+        modo = str(data.get("modo") or "rutina_marca")
+        fecha_objetivo = str(data.get("fecha_objetivo") or "").strip() or None
+        orden_id = await self.director.despachar_orden(marca_id, instruccion, modo, fecha_objetivo=fecha_objetivo)
+        return web.json_response({"ok": True, "orden_id": orden_id})
+
+    # --- MARKETING: AUTORIZACIÓN / PROGRAMACIÓN / AJUSTES / DESCARTE ---
+    async def handle_autorizar(self, request: web.Request) -> web.Response:
+        pieza_id = request.match_info["pieza_id"]
+        data: dict[str, Any] = {}
+        try:
+            if request.can_read_body:
+                raw = await request.text()
+                if raw.strip():
+                    data = json.loads(raw)
+        except Exception:
+            data = {}
+        inmediato = bool(data.get("inmediato", False))
+        programado_para = data.get("programado_para")
+        pieza, msg = await self.director.autorizar_y_publicar(
+            pieza_id, inmediato=inmediato, programado_para=programado_para
+        )
+        if not pieza:
+            status = 404 if "no encontrada" in msg.lower() else 400
+            return web.json_response({"ok": False, "error": msg}, status=status)
+        return web.json_response({"ok": True, "pieza": pieza, "mensaje": msg})
+
+    async def handle_reprogramar(self, request: web.Request) -> web.Response:
+        pieza_id = request.match_info["pieza_id"]
+        data = await request.json()
+        pieza, msg = await self.director.reprogramar_pieza(pieza_id, str(data.get("programado_para") or ""))
+        if not pieza:
+            status = 404 if "no encontrada" in msg.lower() else 400
+            return web.json_response({"ok": False, "error": msg}, status=status)
+        return web.json_response({"ok": True, "pieza": pieza, "mensaje": msg})
+
+    async def handle_config_programacion(self, request: web.Request) -> web.Response:
+        data = await request.json()
+        ok, msg = await self.director.actualizar_config_programacion(data)
+        if not ok:
+            return web.json_response({"ok": False, "error": msg}, status=400)
+        return web.json_response({"ok": True, "programacion": self.director.estado_programacion(), "mensaje": msg})
+
+    async def handle_ajustes(self, request: web.Request) -> web.Response:
+        pieza_id = request.match_info["pieza_id"]
+        data = await request.json()
+        nota = str(data.get("nota") or "Ajustar tono y contraste visual").strip()
+        pieza = await self.director.solicitar_ajustes(pieza_id, nota)
+        if not pieza:
+            return web.json_response({"ok": False, "error": "Pieza no encontrada"}, status=404)
+        return web.json_response({"ok": True, "pieza": pieza})
+
+    async def handle_descartar(self, request: web.Request) -> web.Response:
+        pieza_id = request.match_info["pieza_id"]
+        pieza = await self.director.descartar_pieza(pieza_id)
+        if not pieza:
+            return web.json_response({"ok": False, "error": "Pieza no encontrada"}, status=404)
+        return web.json_response({"ok": True, "pieza": pieza})
+
+    # --- ADMINISTRACIÓN: FINANZAS ---
+    async def handle_crear_movimiento(self, request: web.Request) -> web.Response:
+        data = await request.json()
+        mov = await self.director.registrar_movimiento_financiero(
+            marca_id=str(data.get("marca_id") or "legatix"),
+            tipo=str(data.get("tipo") or "gasto"),
+            categoria=str(data.get("categoria") or "Operación"),
+            concepto=str(data.get("concepto") or "Movimiento registrado"),
+            monto_usd=float(data.get("monto_usd") or 0.0),
+        )
+        if not mov:
+            return web.json_response({"ok": False, "error": "Marca inválida"}, status=400)
+        return web.json_response({"ok": True, "movimiento": mov})
+
+    # --- VENTAS: OPORTUNIDADES Y CIERRES ---
+    async def handle_crear_venta(self, request: web.Request) -> web.Response:
+        data = await request.json()
+        op = await self.director.registrar_oportunidad_venta(
+            marca_id=str(data.get("marca_id") or "legatix"),
+            cliente=str(data.get("cliente") or "Prospecto Nuevo"),
+            canal=str(data.get("canal") or "Instagram / WhatsApp"),
+            oferta=str(data.get("oferta") or "Servicio principal"),
+            valor_estimado_usd=float(data.get("valor_estimado_usd") or 100.0),
+        )
+        if not op:
+            return web.json_response({"ok": False, "error": "Marca inválida"}, status=400)
+        return web.json_response({"ok": True, "oportunidad": op})
+
+    async def handle_cerrar_venta(self, request: web.Request) -> web.Response:
+        op_id = request.match_info["op_id"]
+        op = await self.director.cerrar_venta(op_id)
+        if not op:
+            return web.json_response({"ok": False, "error": "Oportunidad no encontrada"}, status=404)
+        return web.json_response({"ok": True, "oportunidad": op})
+
+    async def handle_orden_agente(self, request: web.Request) -> web.Response:
+        agente = request.match_info["agente"]
+        data = await request.json()
+        res = await self.director.orden_directa(
+            agente,
+            str(data.get("marca_id") or "legatix"),
+            str(data.get("instruccion") or ""),
+        )
+        if not res:
+            return web.json_response({"ok": False, "error": "Agente no encontrado"}, status=404)
+        return web.json_response({"ok": True, "resultado": res})
+
+    async def handle_chat_agente(self, request: web.Request) -> web.Response:
+        data = await request.json()
+        res = await self.director.conversar(
+            request.match_info["agente"], str(data.get("mensaje") or ""), str(data.get("marca_id") or "")
+        )
+        if not res:
+            return web.json_response({"ok": False, "error": "Este agente no admite chat"}, status=404)
+        return web.json_response({"ok": True, **res})
+
+    async def handle_crear_deuda(self, request: web.Request) -> web.Response:
+        d = await request.json()
+        deuda = await self.director.registrar_deuda_personal(
+            str(d.get("acreedor") or ""), str(d.get("concepto") or ""),
+            float(d.get("saldo") or 0), float(d.get("cuota_minima") or 0),
+            float(d.get("tasa_pct") or 0), int(d.get("dia_pago") or 30),
+        )
+        return web.json_response({"ok": True, "deuda": deuda})
+
+    async def handle_pagar_deuda(self, request: web.Request) -> web.Response:
+        d = await request.json()
+        deuda = await self.director.pagar_deuda_personal(request.match_info["deuda_id"], float(d.get("monto") or 0))
+        if not deuda:
+            return web.json_response({"ok": False, "error": "Deuda no encontrada"}, status=404)
+        return web.json_response({"ok": True, "deuda": deuda})
+
+    async def handle_presupuesto(self, request: web.Request) -> web.Response:
+        d = await request.json()
+        ok = self.director.actualizar_presupuesto(request.match_info["marca_id"], float(d.get("monto") or 0))
+        if not ok:
+            return web.json_response({"ok": False, "error": "Datos inválidos"}, status=400)
+        await self.director._emitir_sincronizacion()
+        return web.json_response({"ok": True})
+
+    async def handle_ficha_cliente(self, request: web.Request) -> web.Response:
+        ficha = await self.director.guardar_ficha_cliente(request.match_info["marca_id"], await request.json())
+        if ficha is None:
+            return web.json_response({"ok": False, "error": "Cliente inválido"}, status=404)
+        return web.json_response({"ok": True, "ficha": ficha})
+
+    async def handle_pago_cliente(self, request: web.Request) -> web.Response:
+        d = await request.json()
+        pago = await self.director.registrar_pago_cliente(
+            request.match_info["marca_id"], float(d.get("monto") or 0),
+            str(d.get("periodo") or ""), str(d.get("metodo") or ""), str(d.get("nota") or ""),
+        )
+        if pago is None:
+            return web.json_response({"ok": False, "error": "Datos inválidos"}, status=400)
+        return web.json_response({"ok": True, "pago": pago})
+
+    async def handle_crear_app(self, request: web.Request) -> web.Response:
+        creada = await self.director.crear_app(await request.json())
+        if not creada:
+            return web.json_response({"ok": False, "error": "El nombre es obligatorio"}, status=400)
+        return web.json_response({"ok": True, "app": creada})
+
+    async def handle_actualizar_app(self, request: web.Request) -> web.Response:
+        app_ = await self.director.actualizar_app(request.match_info["app_id"], await request.json())
+        if not app_:
+            return web.json_response({"ok": False, "error": "App no encontrada"}, status=404)
+        return web.json_response({"ok": True, "app": app_})
+
+    async def handle_eliminar_app(self, request: web.Request) -> web.Response:
+        ok = await self.director.eliminar_app(request.match_info["app_id"])
+        return web.json_response({"ok": ok}, status=200 if ok else 404)
+
+    async def handle_meta_probar(self, request: web.Request) -> web.Response:
+        return web.json_response({"ok": True, "estado": self.director.meta.estado(), "pruebas": await self.director.meta.probar()})
+
+    async def handle_supabase_probar(self, request: web.Request) -> web.Response:
+        res = await self.director.supabase.probar_y_sincronizar(self.memory)
+        await self.director._emitir_sincronizacion()
+        return web.json_response(res)
+
+    async def handle_ghl_probar(self, request: web.Request) -> web.Response:
+        res = await self.director.ghl.probar()
+        await self.director._emitir_sincronizacion()
+        return web.json_response(res)
+
+    async def handle_voz_transcribir(self, request: web.Request) -> web.Response:
+        audio_bytes = await request.read()
+        if not audio_bytes:
+            return web.json_response({"ok": False, "error": "Audio vacío"}, status=400)
+        mime = request.headers.get("Content-Type", "audio/webm")
+        texto = await self.director.llm.transcribir_audio(audio_bytes, mime_type=mime)
+        if texto is None:
+            return web.json_response(
+                {"ok": False, "error": self.director.llm.ultimo_error or "No se pudo transcribir el audio"},
+                status=502,
+            )
+        return web.json_response({"ok": True, "texto": texto})
+
+    def crear_web_app(self) -> web.Application:
+        app = web.Application(client_max_size=10 * 1024 * 1024)
+        app.router.add_post("/api/voz/transcribir", self.handle_voz_transcribir)
+        app.router.add_post("/api/meta/probar", self.handle_meta_probar)
+        app.router.add_post("/api/supabase/probar", self.handle_supabase_probar)
+        app.router.add_post("/api/ghl/probar", self.handle_ghl_probar)
+        app.router.add_post("/api/apps", self.handle_crear_app)
+        app.router.add_post("/api/apps/{app_id}", self.handle_actualizar_app)
+        app.router.add_delete("/api/apps/{app_id}", self.handle_eliminar_app)
+        app.router.add_post("/api/clientes/{marca_id}/ficha", self.handle_ficha_cliente)
+        app.router.add_post("/api/clientes/{marca_id}/pago", self.handle_pago_cliente)
+        app.router.add_post("/api/agentes/{agente}/chat", self.handle_chat_agente)
+        app.router.add_post("/api/finanzas/deudas", self.handle_crear_deuda)
+        app.router.add_post("/api/finanzas/deudas/{deuda_id}/pago", self.handle_pagar_deuda)
+        app.router.add_post("/api/marcas/{marca_id}/presupuesto", self.handle_presupuesto)
+        app.router.add_post("/api/agentes/{agente}/orden", self.handle_orden_agente)
+        async def healthz(_r: web.Request) -> web.Response:
+            return web.json_response({"ok": True})
+
+        app.router.add_get("/healthz", healthz)
+        app.router.add_get("/", self.handle_index)
+        app.router.add_get("/ws", self.handle_ws)
+        app.router.add_get("/api/estado", self.handle_estado)
+        app.router.add_post("/api/ordenes", self.handle_crear_orden)
+        app.router.add_post("/api/programacion/config", self.handle_config_programacion)
+        app.router.add_post("/api/piezas/{pieza_id}/autorizar", self.handle_autorizar)
+        app.router.add_post("/api/piezas/{pieza_id}/programar", self.handle_reprogramar)
+        app.router.add_post("/api/piezas/{pieza_id}/ajustes", self.handle_ajustes)
+        app.router.add_post("/api/piezas/{pieza_id}/descartar", self.handle_descartar)
+        app.router.add_post("/api/finanzas/movimientos", self.handle_crear_movimiento)
+        app.router.add_post("/api/ventas/oportunidades", self.handle_crear_venta)
+        app.router.add_post("/api/ventas/oportunidades/{op_id}/cerrar", self.handle_cerrar_venta)
+        app.router.add_static("/ui/", UI_DIR)
+        app.router.add_static("/assets/", ASSETS_DIR)
+
+        async def sync_inicial() -> None:
+            # En segundo plano: el puerto se abre de inmediato (Render exige responder rápido)
+            try:
+                await self.director.supabase.probar_y_sincronizar(self.memory)
+                await self.director._emitir_sincronizacion()
+            except Exception as exc:  # noqa: BLE001
+                print(f"[supabase] sincronización inicial omitida: {type(exc).__name__}")
+
+        async def iniciar_supervision(app_: web.Application) -> None:
+            app_["sync_inicial"] = asyncio.create_task(sync_inicial())
+            app_["supervision"] = asyncio.create_task(self.director.ciclo_supervision())
+            app_["programador"] = asyncio.create_task(self.director.ciclo_programador())
+
+        async def detener_supervision(app_: web.Application) -> None:
+            app_["sync_inicial"].cancel()
+            app_["supervision"].cancel()
+            app_["programador"].cancel()
+
+        app.on_startup.append(iniciar_supervision)
+        app.on_cleanup.append(detener_supervision)
+        return app
+
+
+def main() -> None:
+    if hasattr(time, "tzset") and os.environ.get("TZ"):
+        time.tzset()
+    port = int(os.environ.get("PORT", "8000"))
+    host = os.environ.get("HOST", "0.0.0.0")
+    oficina = OficinaApp()
+    print(f"LEGATIX Oficina Multiagente activa en http://localhost:{port}")
+    web.run_app(oficina.crear_web_app(), host=host, port=port, print=None)
+
+
+if __name__ == "__main__":
+    main()

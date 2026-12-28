@@ -1,0 +1,64 @@
+{
+  "nombre": "Estructura de 8 Piezas para Reels de Alta Retención",
+  "origen": "Reel de referencia @bigshortmedia (aprobado por Javier Castellano)",
+  "aplica_a": [
+    "servigrua_las_mercedes",
+    "abba_import",
+    "legatix",
+    "la_clinica_del_ring",
+    "javier_castellano"
+  ],
+  "duracion_objetivo": "30-45 segundos",
+  "estilo_subtitulos": "Subtítulos dinámicos palabra por palabra en parte superior-central, resaltando en recuadro de color corporativo las palabras clave y de acción.",
+  "regla_personaje": "El personaje oficial de la marca protagoniza las escenas con diálogo directo en primera persona, adaptando vestimenta y escenario al concepto sin perder el logo corporativo.",
+  "estructura_8_piezas": [
+    {
+      "orden": 1,
+      "pieza": "Gancho",
+      "tiempo": "00:00 - 00:03",
+      "objetivo": "Interrupción de patrón visual y verbal en los primeros 3 segundos (pregunta directa, afirmación contundente o contraste visual inmediato)."
+    },
+    {
+      "orden": 2,
+      "pieza": "Introducción",
+      "tiempo": "00:03 - 00:07",
+      "objetivo": "Aterrizar en pocos segundos qué problema o beneficio concreto se va a resolver para retener a la audiencia."
+    },
+    {
+      "orden": 3,
+      "pieza": "Cuerpo 1",
+      "tiempo": "00:07 - 00:13",
+      "objetivo": "Entregar el primer punto de valor práctico y útil relacionado con el servicio o producto de la marca."
+    },
+    {
+      "orden": 4,
+      "pieza": "Bucle abierto 1",
+      "tiempo": "00:13 - 00:16",
+      "objetivo": "Frase de transición que deja curiosidad abierta (ej. 'pero eso no es todo...', 'y lo más importante viene ahora...') para empujar al espectador a seguir viendo."
+    },
+    {
+      "orden": 5,
+      "pieza": "Cuerpo 2",
+      "tiempo": "00:16 - 00:23",
+      "objetivo": "Segundo bloque de valor, demostración o diferenciador real de la marca con el personaje en acción."
+    },
+    {
+      "orden": 6,
+      "pieza": "Bucle abierto 2",
+      "tiempo": "00:23 - 00:26",
+      "objetivo": "Segundo puente de intriga que prepara el remate final sin soltar la atención."
+    },
+    {
+      "orden": 7,
+      "pieza": "Cuerpo 3",
+      "tiempo": "00:26 - 00:34",
+      "objetivo": "Cierre de valor más fuerte o conclusión clave que resuelve los bucles abiertos."
+    },
+    {
+      "orden": 8,
+      "pieza": "Llamado a la acción (CTA)",
+      "tiempo": "00:34 - 00:42",
+      "objetivo": "Indicar el siguiente paso exacto a los más interesados: guardar/seguir + CTA de comentario con palabra clave o DM en el copy para captar leads."
+    }
+  ]
+}
