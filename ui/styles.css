@@ -2201,3 +2201,6 @@ html { scroll-padding-top: 110px; }
 .btn-tts-toggle.is-on { background: rgba(52, 211, 153, 0.25); border-color: #34d399; color: #d1fae5; }
 .agent-input-row { display: flex; gap: 8px; align-items: center; }
 .agent-input-row input { flex: 1; }
+
+/* Escritorio del desarrollador (Desarrollo Tecnológico) ya dibujado en la escena principal */
+.node-desarrollo { left: 47.8% !important; top: 63.8% !important; }

@@ -1880,6 +1880,71 @@ class AgenteDirector:
         await self._emitir_sincronizacion()
         return guardado
 
+    # --- GOHIGHLEVEL → OFICINA (WEBHOOK ENTRANTE BIDIRECCIONAL) ---
+    async def recibir_evento_ghl(self, marca_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        """Convierte contactos/oportunidades de GoHighLevel en oportunidades del embudo de Ventas.
+
+        - Contacto/lead nuevo  -> oportunidad en etapa «calificado» (dedupe por marca + nombre).
+        - Oportunidad ganada   -> se marca «cerrada_ganada» y Administración registra el ingreso.
+        """
+        marca = self.marcas_por_id.get(marca_id) or self.marcas_por_id.get("legatix")
+        if not marca:
+            return {"ok": False, "error": "Marca no encontrada"}
+
+        def _txt(*claves: str, tope: int = 120) -> str:
+            for c in claves:
+                v = payload.get(c)
+                if v is None and isinstance(payload.get("contact"), dict):
+                    v = payload["contact"].get(c)
+                if v not in (None, ""):
+                    return str(v).strip()[:tope]
+            return ""
+
+        nombre = _txt("full_name", "contact_name", "name")
+        if not nombre:
+            nombre = f"{_txt('first_name')} {_txt('last_name')}".strip()
+        nombre = nombre or _txt("email", "phone") or "Contacto GoHighLevel"
+        tipo = _txt("type", "event", "event_type", tope=60).lower()
+        estado = _txt("status", "opportunity_status", "pipleine_stage", "pipeline_stage", tope=60).lower()
+        canal = _txt("source", "channel", tope=60) or "GoHighLevel"
+        oferta = _txt("opportunity_name", "offer", "service", tope=100) or f"Servicio {marca['nombre']}"
+        try:
+            valor = float(payload.get("monetary_value") or payload.get("lead_value") or payload.get("value") or 0)
+        except (TypeError, ValueError):
+            valor = 0.0
+        valor = max(0.0, min(valor, 1_000_000.0)) or 100.0
+        ganada = estado in ("won", "ganada", "closed_won", "cerrada_ganada") or "won" in tipo
+
+        existente = next(
+            (
+                o for o in self.memory.listar_oportunidades(marca["id"], limite=300)
+                if o["cliente"].strip().lower() == nombre.lower() and o["etapa"] != "cerrada_ganada"
+            ),
+            None,
+        )
+        if existente:
+            op_id = existente["id"]
+            creada = False
+        else:
+            op = self.coord_ventas.crear_oportunidad_manual(marca, nombre, f"GoHighLevel · {canal}", oferta, valor)
+            op_id = self.memory.registrar_oportunidad(op)["id"]
+            creada = True
+
+        if ganada:
+            await self.cerrar_venta(op_id)
+            accion = "cerrada_ganada"
+        else:
+            accion = "creada" if creada else "ya_existia"
+        await self._log(
+            "coord_ventas",
+            f"GoHighLevel → {marca['nombre']}: {nombre} · oportunidad {op_id} {accion.replace('_', ' ')}.",
+            marca_id=marca["id"],
+            nivel="exito" if ganada else "info",
+            departamento="ventas",
+        )
+        await self._emitir_sincronizacion()
+        return {"ok": True, "oportunidad_id": op_id, "accion": accion, "marca": marca["id"]}
+
     # --- ACCIONES VENTAS ---
     async def registrar_oportunidad_venta(
         self,

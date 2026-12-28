@@ -246,6 +246,25 @@ class OficinaApp:
         await self.director._emitir_sincronizacion()
         return web.json_response(res)
 
+    async def handle_ghl_webhook(self, request: web.Request) -> web.Response:
+        """Webhook ENTRANTE de GoHighLevel: leads y oportunidades ganadas → embudo de Ventas."""
+        ghl = self.director.ghl
+        ghl.recargar()
+        if not ghl.secreto_entrante:
+            return web.json_response({"ok": False, "error": "Webhook entrante no configurado (falta GHL_WEBHOOK_SECRET)"}, status=503)
+        token = request.headers.get("X-Webhook-Secret", "") or request.query.get("token", "")
+        if not ghl.verificar_secreto(token):
+            return web.json_response({"ok": False, "error": "No autorizado"}, status=401)
+        try:
+            data = await request.json()
+        except Exception:
+            return web.json_response({"ok": False, "error": "JSON inválido"}, status=400)
+        if not isinstance(data, dict):
+            return web.json_response({"ok": False, "error": "Se esperaba un objeto JSON"}, status=400)
+        marca_id = str(request.query.get("marca") or data.get("marca_id") or "legatix")
+        res = await self.director.recibir_evento_ghl(marca_id, data)
+        return web.json_response(res, status=200 if res.get("ok") else 400)
+
     async def handle_ghl_probar(self, request: web.Request) -> web.Response:
         res = await self.director.ghl.probar()
         await self.director._emitir_sincronizacion()
@@ -270,6 +289,7 @@ class OficinaApp:
         app.router.add_post("/api/meta/probar", self.handle_meta_probar)
         app.router.add_post("/api/supabase/probar", self.handle_supabase_probar)
         app.router.add_post("/api/ghl/probar", self.handle_ghl_probar)
+        app.router.add_post("/api/ghl/webhook", self.handle_ghl_webhook)
         app.router.add_post("/api/apps", self.handle_crear_app)
         app.router.add_post("/api/apps/{app_id}", self.handle_actualizar_app)
         app.router.add_delete("/api/apps/{app_id}", self.handle_eliminar_app)

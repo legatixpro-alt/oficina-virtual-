@@ -723,6 +723,7 @@
     { agente: "coord_administracion", x: 68.0, y: 60.2, w: 6.8, h: 7.8, skew: 11 },
     { agente: "coord_ventas", x: 22.0, y: 71.2, w: 8.2, h: 9.8, skew: -13 },
     { agente: "calidad", x: 78.0, y: 71.2, w: 8.2, h: 9.8, skew: 13 },
+    { agente: "coord_desarrollo", x: 49.8, y: 71.6, w: 15.5, h: 8.2, skew: 0 },
   ];
 
   // Posiciones compactas EN LA PARTE SUPERIOR de cada avatar (justo encima de su cabeza, sin taparlo)

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import hmac
 from typing import Any
 
 import aiohttp
@@ -26,16 +27,25 @@ class GoHighLevelConnector:
 
     def __init__(self) -> None:
         self.webhook_global: str = ""
+        self.secreto_entrante: str = ""
         self.webhooks: dict[str, str] = {}
         self.recargar()
 
     def recargar(self) -> None:
         env = _cargar_env()
         self.webhook_global = env.get("GHL_WEBHOOK_URL", "").strip()
+        self.secreto_entrante = env.get("GHL_WEBHOOK_SECRET", "").strip()
         self.webhooks = {
             mid: env.get(f"GHL_WEBHOOK_{suf}", "").strip() or self.webhook_global
             for mid, suf in MARCAS_GHL.items()
         }
+
+    def verificar_secreto(self, recibido: str) -> bool:
+        """Comparación en tiempo constante del secreto del webhook entrante (GoHighLevel → oficina)."""
+        self.recargar()
+        if not self.secreto_entrante or not recibido:
+            return False
+        return hmac.compare_digest(self.secreto_entrante.encode(), recibido.strip().encode())
 
     def url_para(self, marca_id: str) -> str:
         return self.webhooks.get(marca_id, "") or self.webhook_global
@@ -50,6 +60,8 @@ class GoHighLevelConnector:
             "configurado": bool(activas),
             "marcas_activas": len(activas),
             "marcas": {mid: bool(u) for mid, u in self.webhooks.items()},
+            "entrante_listo": bool(self.secreto_entrante),
+            "ruta_entrante": "/api/ghl/webhook",
         }
 
     async def probar(self) -> dict[str, Any]:
