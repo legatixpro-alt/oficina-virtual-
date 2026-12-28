@@ -345,16 +345,43 @@
       <div class="pieces-grid" id="pieces-grid"></div>
     </div>
 
-    <!-- TAB 2: GERENCIA -->
+    <!-- TAB 2: GERENCIA · CENTRO DE MANDO -->
     <div class="dept-view" id="view-gerencia">
       <div class="kpi-grid" id="gerencia-kpis"></div>
+
+      <div class="cmd-center">
+        <div class="cmd-head">
+          <strong>🏛️ CENTRO DE MANDO · ÓRDENES DEL DIRECTOR GENERAL</strong>
+          <span>① Elige el departamento · ② Elige a quién va dirigida · ③ Escribe la orden y envíala.</span>
+        </div>
+        <div class="cmd-depts" id="cmd-depts"></div>
+        <form class="cmd-form" id="cmd-form" autocomplete="off">
+          <div class="cmd-target" id="cmd-target">Selecciona un departamento</div>
+          <div class="cmd-row">
+            <label>Dirigida a
+              <select id="cmd-agente" aria-label="Agente destinatario"></select>
+            </label>
+            <label>Marca
+              <select id="cmd-marca" aria-label="Marca"></select>
+            </label>
+          </div>
+          <textarea id="cmd-text" rows="2" placeholder="Escribe la orden para este departamento..." required></textarea>
+          <div class="cmd-actions">
+            <span class="cmd-aviso" id="cmd-aviso"></span>
+            <button type="submit" class="btn-gold" id="cmd-send">ENVIAR ORDEN →</button>
+          </div>
+        </form>
+        <div id="cmd-result"></div>
+      </div>
+
       <div class="two-col-detail">
         <div class="sub-card">
           <h3>Alertas Estratégicas</h3>
           <ul class="clean-list" id="gerencia-alertas"></ul>
         </div>
         <div class="sub-card">
-          <h3>Últimas Órdenes Emitidas por Gerencia</h3>
+          <h3>📜 Órdenes emitidas por Gerencia</h3>
+          <div class="cmd-filter" id="cmd-filter"></div>
           <div class="records-list" id="gerencia-ordenes"></div>
         </div>
       </div>

@@ -148,6 +148,7 @@
       state.supabase = msg.supabase;
       state.ghl = msg.ghl;
       state.clientes = msg.clientes || [];
+      state.ordenesGerencia = msg.ordenes_gerencia || [];
       state.apps = msg.apps || { apps: [], resumen: {} };
       state.finanzas = msg.finanzas || state.finanzas;
       state.ventas = msg.ventas || state.ventas;
@@ -193,11 +194,16 @@
       return;
     }
 
+    if (msg.tipo === "lead_web") {
+      mostrarAviso(`📩 Nuevo mensaje de la web de Legatix: ${msg.cliente || "cliente"} — «${msg.mensaje || ""}». Revísalo en Ventas.`);
+    }
+
     if (msg.tipo === "sincronizar") {
       if (msg.agentes) state.agentes = msg.agentes;
       if (msg.resumen) state.resumen = msg.resumen;
       if (msg.programacion) state.programacion = msg.programacion;
       if (msg.gerencia) state.gerencia = msg.gerencia;
+      if (msg.ordenes_gerencia) state.ordenesGerencia = msg.ordenes_gerencia;
       if (msg.personal) state.personal = msg.personal;
       if (msg.clientes) state.clientes = msg.clientes;
       if (msg.apps) state.apps = msg.apps;
@@ -555,22 +561,149 @@
       <div class="kpi-card"><span>BALANCE FINANCIERO</span><strong>$${(g.balance_neto_usd || 0).toFixed(2)}</strong></div>
     `;
     $("gerencia-alertas").innerHTML = (g.alertas_estrategicas || []).map((a) => `<li>${esc(a)}</li>`).join("");
-    const ords = g.ordenes_recientes || [];
-    $("gerencia-ordenes").innerHTML = ords.length
-      ? ords
-          .map(
-            (o) => `
-          <div class="record-row">
-            <div>
-              <strong>${esc(o.id)} · ${esc(o.instruccion)}</strong>
-              <small>Marca: ${esc(o.marca_id)} · ${esc(o.creado_en)}</small>
-            </div>
-            <span class="st-pill st-${esc(o.estado)}">${esc(o.estado)}</span>
-          </div>
-        `
-          )
+    renderCmd();
+  }
+
+  // ===== CENTRO DE MANDO DE GERENCIA: elegir departamento → destinatario → orden, con historial =====
+  const CMD_DEPTS = [
+    { id: "marketing", icono: "📣", nombre: "Marketing", coord: "coord_marketing", agentes: ["coord_marketing", "tendencias", "guionista", "graficas", "publicador"],
+      aviso: "Orden al Coordinador de Marketing = rutina de producción completa de la marca (Reels, Posts, Carruseles, Historias). Nada se publica sin tu autorización." },
+    { id: "administracion", icono: "💰", nombre: "Administración", coord: "coord_administracion", agentes: ["coord_administracion", "fin_personal", "fin_legatix", "presupuestos_clientes"],
+      aviso: "Para registrar movimientos escribe: «gasto 25 almuerzo» o «ingreso 300 asesoría»." },
+    { id: "ventas", icono: "💼", nombre: "Ventas", coord: "coord_ventas", agentes: ["coord_ventas", "ventas_digitales"], aviso: "" },
+    { id: "calidad", icono: "🛡️", nombre: "Calidad", coord: "calidad", agentes: ["calidad"], aviso: "" },
+    { id: "desarrollo", icono: "💻", nombre: "Desarrollo Tecnológico", coord: "coord_desarrollo", agentes: ["coord_desarrollo", "apps_portafolio", "planificador_dev"],
+      aviso: "Para registrar una app escribe: «nueva app Nombre»." },
+  ];
+  state.cmdDept = state.cmdDept || "marketing";
+  state.cmdFiltro = state.cmdFiltro || "todos";
+
+  function deptDeOrden(o) {
+    const modo = String(o.modo || "");
+    if (modo.startsWith("directa:")) return (o.plan && o.plan.departamento) || "gerencia";
+    return "marketing"; // rutinas despachadas por Gerencia bajan primero por Marketing
+  }
+
+  function nombreAgenteCmd(k) {
+    const a = state.agentes[k] || {};
+    return a.nombre || k;
+  }
+
+  function renderCmdForm(forzar = false) {
+    const dep = CMD_DEPTS.find((d) => d.id === state.cmdDept) || CMD_DEPTS[0];
+    const selA = $("cmd-agente");
+    if (!selA) return;
+    if (forzar || selA.dataset.dept !== dep.id) {
+      selA.dataset.dept = dep.id;
+      selA.innerHTML = dep.agentes
+        .map((k, i) => `<option value="${esc(k)}">${i === 0 ? "👔 " : "👤 "}${esc(nombreAgenteCmd(k))}${i === 0 ? " (coordinador)" : ""}</option>`)
+        .join("");
+    }
+    const selM = $("cmd-marca");
+    if (selM && !selM.options.length) {
+      selM.innerHTML = (state.marcas || []).map((m) => `<option value="${esc(m.id)}">${esc(m.nombre)}</option>`).join("");
+    }
+    $("cmd-target").innerHTML = `${dep.icono} <strong>${esc(dep.nombre)}</strong> · ${dep.agentes.length} integrante(s)`;
+    const aviso = $("cmd-aviso");
+    if (aviso) aviso.textContent = dep.aviso;
+  }
+
+  function renderCmd() {
+    const cont = $("cmd-depts");
+    if (!cont) return;
+    const ords = state.ordenesGerencia || [];
+    cont.innerHTML = CMD_DEPTS.map((d) => {
+      const c = state.agentes[d.coord] || {};
+      const delDept = ords.filter((o) => deptDeOrden(o) === d.id);
+      const ult = delDept[0];
+      const activa = state.cmdDept === d.id ? "active" : "";
+      return `
+        <button type="button" class="cmd-dept ${activa}" data-dept="${esc(d.id)}">
+          <span class="cmd-dept-ico">${d.icono}</span>
+          <strong>${esc(d.nombre)}</strong>
+          <small>${esc(c.nombre || "Coordinador")} · ${esc(String(c.estado || "inactivo").toUpperCase())}</small>
+          <em>${delDept.length} orden(es)${ult ? ` · última: ${esc(String(ult.instruccion).slice(0, 38))}` : ""}</em>
+        </button>`;
+    }).join("");
+    cont.querySelectorAll(".cmd-dept").forEach((b) =>
+      b.addEventListener("click", () => {
+        state.cmdDept = b.dataset.dept;
+        renderCmd();
+        renderCmdForm();
+        $("cmd-text").focus();
+      })
+    );
+    renderCmdForm();
+
+    // Filtro + historial
+    const filtros = [{ id: "todos", nombre: "Todos" }, ...CMD_DEPTS.map((d) => ({ id: d.id, nombre: `${d.icono} ${d.nombre}` }))];
+    $("cmd-filter").innerHTML = filtros
+      .map((f) => `<button type="button" class="cmd-chip ${state.cmdFiltro === f.id ? "active" : ""}" data-f="${esc(f.id)}">${esc(f.nombre)}</button>`)
+      .join("");
+    $("cmd-filter").querySelectorAll(".cmd-chip").forEach((b) =>
+      b.addEventListener("click", () => {
+        state.cmdFiltro = b.dataset.f;
+        renderCmd();
+      })
+    );
+    const lista = ords.filter((o) => state.cmdFiltro === "todos" || deptDeOrden(o) === state.cmdFiltro).slice(0, 40);
+    $("gerencia-ordenes").innerHTML = lista.length
+      ? lista
+          .map((o) => {
+            const did = deptDeOrden(o);
+            const dep = CMD_DEPTS.find((d) => d.id === did);
+            const p = o.plan || {};
+            const dest = p.agente_nombre || (dep ? `Coord. de ${dep.nombre} (rutina)` : "Gerencia");
+            const marca = (state.marcasById[o.marca_id] || {}).nombre || o.marca_id;
+            const det = (p.detalle || []).map((d) => `<div class="agent-line">• ${esc(d)}</div>`).join("");
+            return `
+              <details class="cmd-order">
+                <summary>
+                  <span class="cmd-order-dept">${dep ? dep.icono : "🏛️"} ${esc(dep ? dep.nombre : "Gerencia")}</span>
+                  <span class="cmd-order-main"><strong>${esc(o.instruccion)}</strong><small>→ ${esc(dest)} · ${esc(marca)} · ${esc(o.creado_en)} · ${esc(o.id)}</small></span>
+                  <span class="st-pill st-${esc(o.estado)}">${esc(String(o.estado).replace("_", " "))}</span>
+                </summary>
+                <div class="cmd-order-body">${p.resumen ? `<strong>${esc(p.resumen)}</strong>` : '<em>Sin resultado todavía.</em>'}${det}</div>
+              </details>`;
+          })
           .join("")
-      : `<div class="empty-msg">Aún no se han despachado órdenes estratégicas.</div>`;
+      : `<div class="empty-msg">Aún no has emitido órdenes${state.cmdFiltro === "todos" ? "" : " a este departamento"}. Elige un departamento arriba y envía la primera.</div>`;
+  }
+
+  if ($("cmd-form")) {
+    $("cmd-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = $("cmd-send");
+      const texto = $("cmd-text").value.trim();
+      if (!texto) return;
+      const agente = $("cmd-agente").value;
+      btn.disabled = true;
+      btn.textContent = "ENVIANDO...";
+      $("cmd-result").innerHTML = `<div class="empty-msg">${esc(nombreAgenteCmd(agente))} está ejecutando tu orden...</div>`;
+      try {
+        const resp = await fetch(`/api/agentes/${encodeURIComponent(agente)}/orden`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ marca_id: $("cmd-marca").value, instruccion: texto }),
+        });
+        const data = await resp.json();
+        if (!data.ok) throw new Error(data.error || "Error");
+        const r = data.resultado;
+        $("cmd-text").value = "";
+        $("cmd-result").innerHTML = `
+          <div class="scene-block">
+            <div class="scene-time">✅ RESPUESTA DE ${esc(String(r.nombre).toUpperCase())} · ${esc(r.marca)}</div>
+            <strong>${esc(r.resumen)}</strong>
+            ${(r.detalle || []).map((d) => `<div class="agent-line">• ${esc(d)}</div>`).join("")}
+          </div>`;
+      } catch (err) {
+        $("cmd-result").innerHTML = `<div class="scene-block">No se pudo ejecutar la orden: ${esc(err.message)}</div>`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "ENVIAR ORDEN →";
+      }
+    });
+    acoplarBotonVoz($("cmd-text"), $("cmd-form"), false);
   }
 
   function renderFinanzas() {
@@ -619,6 +752,15 @@
       : `<div class="empty-msg">Sin movimientos registrados. Registra un ingreso o gasto a la izquierda.</div>`;
   }
 
+  function mostrarAviso(texto) {
+    const t = document.createElement("div");
+    t.className = "toast-lead";
+    t.textContent = texto;
+    t.addEventListener("click", () => t.remove());
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 15000);
+  }
+
   function renderVentas() {
     const r = state.ventas.resumen || {};
     $("ventas-kpis").innerHTML = `
@@ -639,6 +781,11 @@
             <div>
               <strong>${esc(o.cliente)} · $${Number(o.valor_estimado_usd).toFixed(2)}</strong>
               <small>${esc(o.marca_nombre)} · ${esc(o.canal)} · ${esc(o.oferta)}</small>
+              ${
+                /MENSAJE DEL CLIENTE/.test(o.guion_cierre || "")
+                  ? `<details class="lead-msg" ${o.etapa === "calificado" ? "open" : ""}><summary>📩 Ver mensaje y respuesta sugerida</summary><pre>${esc(o.guion_cierre)}</pre></details>`
+                  : ""
+              }
             </div>
             ${
               o.etapa !== "cerrada_ganada"

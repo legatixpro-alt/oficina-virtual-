@@ -2204,3 +2204,46 @@ html { scroll-padding-top: 110px; }
 
 /* Escritorio del desarrollador (Desarrollo Tecnológico) ya dibujado en la escena principal */
 .node-desarrollo { left: 47.8% !important; top: 63.8% !important; }
+
+/* ===== CENTRO DE MANDO DE GERENCIA ===== */
+.cmd-center { background: linear-gradient(180deg, #ffffff, #f6f8fc); border: 1px solid rgba(15,23,42,.12); border-radius: 14px; padding: 16px; margin: 14px 0; box-shadow: 0 6px 22px rgba(15,23,42,.06); }
+.cmd-head { display: flex; flex-direction: column; gap: 3px; margin-bottom: 12px; }
+.cmd-head strong { font-size: 14px; letter-spacing: .04em; color: #0f172a; }
+.cmd-head span { font-size: 12px; color: #475569; }
+.cmd-depts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.cmd-dept { text-align: left; display: flex; flex-direction: column; gap: 3px; padding: 11px 12px; background: #fff; border: 1.5px solid rgba(15,23,42,.14); border-radius: 12px; cursor: pointer; transition: transform .15s, border-color .15s, box-shadow .15s; font: inherit; color: #0f172a; }
+.cmd-dept:hover { transform: translateY(-2px); border-color: #b8893a; box-shadow: 0 6px 16px rgba(184,137,58,.2); }
+.cmd-dept.active { border-color: #b8893a; background: linear-gradient(180deg, #fff8e8, #fff); box-shadow: 0 0 0 3px rgba(184,137,58,.22); }
+.cmd-dept-ico { font-size: 22px; line-height: 1; }
+.cmd-dept strong { font-size: 13.5px; }
+.cmd-dept small { font-size: 11px; color: #475569; }
+.cmd-dept em { font-style: normal; font-size: 11px; color: #64748b; }
+.cmd-form { display: flex; flex-direction: column; gap: 9px; padding: 12px; background: #fff; border: 1px dashed rgba(184,137,58,.6); border-radius: 12px; }
+.cmd-target { font-size: 13px; color: #0f172a; }
+.cmd-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cmd-row label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: .04em; }
+.cmd-row select, .cmd-form textarea { width: 100%; padding: 9px 10px; border: 1px solid rgba(15,23,42,.2); border-radius: 8px; font: inherit; font-size: 13px; background: #fff; color: #0f172a; }
+.cmd-form textarea { resize: vertical; min-height: 54px; }
+.cmd-form .btn-mic-voice { align-self: flex-start; }
+.cmd-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.cmd-aviso { font-size: 11.5px; color: #8a6420; max-width: 70%; }
+#cmd-result { margin-top: 10px; }
+.cmd-filter { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.cmd-chip { padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(15,23,42,.18); background: #fff; font: inherit; font-size: 11.5px; cursor: pointer; color: #334155; }
+.cmd-chip.active { background: #0f2b7a; color: #fff; border-color: #0f2b7a; }
+.cmd-order { border: 1px solid rgba(15,23,42,.12); border-radius: 10px; margin-bottom: 7px; background: #fff; }
+.cmd-order summary { display: flex; align-items: center; gap: 10px; padding: 8px 10px; cursor: pointer; list-style: none; }
+.cmd-order summary::-webkit-details-marker { display: none; }
+.cmd-order-dept { font-size: 11px; font-weight: 700; white-space: nowrap; color: #0f2b7a; }
+.cmd-order-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.cmd-order-main strong { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmd-order-main small { font-size: 10.5px; color: #64748b; }
+.cmd-order-body { padding: 8px 12px 10px; border-top: 1px solid rgba(15,23,42,.08); font-size: 12px; color: #334155; }
+@media (max-width: 700px) { .cmd-row { grid-template-columns: 1fr; } .cmd-aviso { max-width: 100%; } }
+
+/* ===== AVISO DE NUEVO LEAD WEB + MENSAJE EN VENTAS ===== */
+.toast-lead { position: fixed; right: 18px; bottom: 18px; z-index: 9999; max-width: 380px; padding: 12px 14px; background: #0f2b7a; color: #fff; border-left: 5px solid #d4af37; border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.3); font-size: 13px; line-height: 1.4; cursor: pointer; animation: toastIn .3s ease-out; }
+@keyframes toastIn { from { transform: translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }
+.lead-msg { margin-top: 6px; font-size: 12px; }
+.lead-msg summary { cursor: pointer; color: #0f2b7a; font-weight: 600; }
+.lead-msg pre { white-space: pre-wrap; word-break: break-word; margin: 6px 0 0; padding: 8px 10px; background: #f3f6fb; border: 1px solid rgba(15,23,42,.1); border-radius: 8px; font: inherit; color: #1e293b; }

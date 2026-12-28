@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import asyncio
+import base64
+import hmac
 import json
 import os
 import time
@@ -9,10 +11,33 @@ from typing import Any
 from aiohttp import WSMsgType, web
 
 from core.director import AgenteDirector
+from core.llm import _cargar_env
 from core.memory import BASE_DIR, OfficeMemory
 
 UI_DIR = BASE_DIR / "ui"
 ASSETS_DIR = BASE_DIR / "assets"
+
+# Rutas con su propia defensa (secreto propio, campo trampa y límite por IP): no piden la clave de acceso
+RUTAS_SIN_CLAVE = {"/healthz", "/api/ghl/webhook", "/api/leads/web"}
+
+
+@web.middleware
+async def auth_basica(request: web.Request, handler: Any) -> web.StreamResponse:
+    """Clave de acceso opcional: si existe APP_PASSWORD (p. ej. en Render) toda la oficina la exige."""
+    env = _cargar_env()
+    clave = env.get("APP_PASSWORD", "")
+    if not clave or request.path in RUTAS_SIN_CLAVE:
+        return await handler(request)
+    usuario = env.get("APP_USER", "javier")
+    cab = request.headers.get("Authorization", "")
+    if cab.startswith("Basic "):
+        try:
+            u, _, p = base64.b64decode(cab[6:]).decode("utf-8").partition(":")
+            if hmac.compare_digest(u.encode(), usuario.encode()) & hmac.compare_digest(p.encode(), clave.encode()):
+                return await handler(request)
+        except Exception:
+            pass
+    return web.Response(status=401, text="Acceso restringido", headers={"WWW-Authenticate": 'Basic realm="Oficina LEGATIX", charset="UTF-8"'})
 
 
 class OficinaApp:
@@ -20,6 +45,7 @@ class OficinaApp:
         self.memory = OfficeMemory()
         self.clientes_ws: set[web.WebSocketResponse] = set()
         self.director = AgenteDirector(self.memory, self.broadcast)
+        self._leads_hits: dict[str, list[float]] = {}
 
     async def broadcast(self, payload: dict[str, Any]) -> None:
         if not self.clientes_ws:
@@ -265,6 +291,56 @@ class OficinaApp:
         res = await self.director.recibir_evento_ghl(marca_id, data)
         return web.json_response(res, status=200 if res.get("ok") else 400)
 
+    # --- FORMULARIO WEB DE LEGATIX → COORDINADOR DE VENTAS (endpoint público con defensas) ---
+    def _origenes_leads(self) -> set[str]:
+        extra = {o.strip() for o in _cargar_env().get("LEADS_CORS_ORIGINS", "").split(",") if o.strip()}
+        return {"https://legatix.pro", "https://www.legatix.pro"} | extra
+
+    def _cors_leads(self, request: web.Request) -> dict[str, str]:
+        origen = request.headers.get("Origin", "")
+        if origen in self._origenes_leads():
+            return {
+                "Access-Control-Allow-Origin": origen,
+                "Vary": "Origin",
+                "Access-Control-Allow-Methods": "POST, OPTIONS",
+                "Access-Control-Allow-Headers": "Content-Type",
+                "Access-Control-Max-Age": "600",
+            }
+        return {}
+
+    async def handle_lead_web_opciones(self, request: web.Request) -> web.Response:
+        return web.Response(status=204, headers=self._cors_leads(request))
+
+    async def handle_lead_web(self, request: web.Request) -> web.Response:
+        cors = self._cors_leads(request)
+        ip = (request.headers.get("X-Forwarded-For", "").split(",")[0].strip() or request.remote or "?")[:64]
+        ahora = time.time()
+        hits = [t for t in self._leads_hits.get(ip, []) if ahora - t < 600]
+        if len(hits) >= 5:
+            return web.json_response({"ok": False, "error": "Demasiados envíos. Intenta en unos minutos."}, status=429, headers=cors)
+        if (request.content_length or 0) > 20_000:
+            return web.json_response({"ok": False, "error": "Mensaje demasiado grande"}, status=413, headers=cors)
+        try:
+            if request.content_type == "application/json":
+                data = await request.json()
+            else:
+                data = dict(await request.post())
+        except Exception:
+            return web.json_response({"ok": False, "error": "Formato inválido"}, status=400, headers=cors)
+        if not isinstance(data, dict):
+            return web.json_response({"ok": False, "error": "Formato inválido"}, status=400, headers=cors)
+        # Campo trampa anti-bots: los humanos no lo ven ni lo llenan
+        if str(data.get("website") or data.get("sitio_web_confirm") or "").strip():
+            return web.json_response({"ok": True}, headers=cors)
+        hits.append(ahora)
+        self._leads_hits[ip] = hits
+        if len(self._leads_hits) > 2000:
+            self._leads_hits = {k: v for k, v in self._leads_hits.items() if v and ahora - v[-1] < 600}
+        res = await self.director.recibir_lead_web(data)
+        if not res.get("ok"):
+            return web.json_response(res, status=400, headers=cors)
+        return web.json_response({"ok": True, "mensaje": "¡Gracias! Recibimos tu mensaje y te contactaremos pronto."}, headers=cors)
+
     async def handle_ghl_probar(self, request: web.Request) -> web.Response:
         res = await self.director.ghl.probar()
         await self.director._emitir_sincronizacion()
@@ -284,7 +360,9 @@ class OficinaApp:
         return web.json_response({"ok": True, "texto": texto})
 
     def crear_web_app(self) -> web.Application:
-        app = web.Application(client_max_size=10 * 1024 * 1024)
+        app = web.Application(client_max_size=10 * 1024 * 1024, middlewares=[auth_basica])
+        app.router.add_post("/api/leads/web", self.handle_lead_web)
+        app.router.add_route("OPTIONS", "/api/leads/web", self.handle_lead_web_opciones)
         app.router.add_post("/api/voz/transcribir", self.handle_voz_transcribir)
         app.router.add_post("/api/meta/probar", self.handle_meta_probar)
         app.router.add_post("/api/supabase/probar", self.handle_supabase_probar)
@@ -323,9 +401,13 @@ class OficinaApp:
             # En segundo plano: el puerto se abre de inmediato (Render exige responder rápido)
             try:
                 await self.director.supabase.probar_y_sincronizar(self.memory)
-                await self.director._emitir_sincronizacion()
             except Exception as exc:  # noqa: BLE001
                 print(f"[supabase] sincronización inicial omitida: {type(exc).__name__}")
+            try:
+                self.director._sembrar_apps(portafolio=True)
+                await self.director._emitir_sincronizacion()
+            except Exception as exc:  # noqa: BLE001
+                print(f"[portafolio] siembra omitida: {type(exc).__name__}: {exc}")
 
         async def iniciar_supervision(app_: web.Application) -> None:
             app_["sync_inicial"] = asyncio.create_task(sync_inicial())
