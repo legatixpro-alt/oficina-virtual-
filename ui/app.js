@@ -1361,19 +1361,28 @@
 
   $("fin-form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    await fetch("/api/finanzas/movimientos", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        marca_id: $("fin-marca").value,
-        tipo: $("fin-tipo").value,
-        categoria: $("fin-categoria").value,
-        concepto: $("fin-concepto").value,
-        monto_usd: Number($("fin-monto").value),
-      }),
-    });
-    $("fin-concepto").value = "";
-    $("fin-monto").value = "";
+    const btn = e.target.querySelector('button[type="submit"]');
+    if (btn && btn.disabled) return;
+    const origTxt = btn ? btn.textContent : "";
+    if (btn) { btn.disabled = true; btn.textContent = "GUARDANDO..."; }
+    try {
+      await fetch("/api/finanzas/movimientos", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          marca_id: $("fin-marca").value,
+          tipo: $("fin-tipo").value,
+          categoria: $("fin-categoria").value,
+          concepto: $("fin-concepto").value,
+          monto_usd: Number($("fin-monto").value),
+        }),
+      });
+      $("fin-concepto").value = "";
+      $("fin-monto").value = "";
+      await refrescarEstado();
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = origTxt; }
+    }
   });
 
   $("venta-form").addEventListener("submit", async (e) => {
@@ -1516,14 +1525,39 @@
     if (pl.meses_libre_deuda) bloques.push(`<div class="plan-line">⏱ Libre de deudas en ~${pl.meses_libre_deuda} mes(es) · ahorro sugerido este mes ${usd(pl.ahorro_sugerido)}</div>`);
     $("plan-panel").innerHTML = bloques.join("");
 
+    const movsPer = p.movimientos || [];
+    if ($("personal-movs")) {
+      $("personal-movs").innerHTML = movsPer.length
+        ? movsPer.map((m) => `
+          <div class="record-row">
+            <div><strong>${esc(m.concepto)}</strong><small>${esc(m.categoria)} · ${esc(m.creado_en)}</small></div>
+            <div class="row-actions">
+              <span class="${m.tipo === "ingreso" ? "amount-pos" : "amount-neg"}">${m.tipo === "ingreso" ? "+" : "-"}${usd(m.monto_usd)}</span>
+              <button class="btn-del-mini btn-del-mov" data-id="${esc(m.id)}" data-concepto="${esc(m.concepto)}" title="Eliminar movimiento" type="button">🗑️</button>
+            </div>
+          </div>`).join("")
+        : `<div class="empty-msg">Sin ingresos ni gastos personales registrados todavía.</div>`;
+      $("personal-movs").querySelectorAll(".btn-del-mov").forEach((b) =>
+        b.addEventListener("click", async () => {
+          if (!confirm(`¿Eliminar «${b.dataset.concepto}»?`)) return;
+          b.disabled = true;
+          await fetch(`/api/finanzas/movimientos/${encodeURIComponent(b.dataset.id)}`, { method: "DELETE" });
+          await refrescarEstado();
+        })
+      );
+    }
+
     const deudas = p.deudas || [];
     $("deudas-lista").innerHTML = deudas.length
       ? deudas.map((d) => `
         <div class="record-row">
           <div><strong>${esc(d.acreedor)} · ${esc(d.concepto)}</strong><small>Saldo ${usd(d.saldo)} de ${usd(d.monto_original)} · cuota ${usd(d.cuota_minima)} · día ${d.dia_pago} · ${d.tasa_pct}%</small></div>
-          ${d.estado === "activa"
-            ? `<button class="btn-gold btn-pay-debt" data-id="${esc(d.id)}" data-acreedor="${esc(d.acreedor)}" type="button">Registrar pago</button>`
-            : `<span class="st-pill st-completado">PAGADA ✓</span>`}
+          <div class="row-actions">
+            ${d.estado === "activa"
+              ? `<button class="btn-gold btn-pay-debt" data-id="${esc(d.id)}" data-acreedor="${esc(d.acreedor)}" type="button">Registrar pago</button>`
+              : `<span class="st-pill st-completado">PAGADA ✓</span>`}
+            <button class="btn-del-mini btn-del-debt" data-id="${esc(d.id)}" data-acreedor="${esc(d.acreedor)}" title="Eliminar deuda" type="button">🗑️</button>
+          </div>
         </div>`).join("")
       : `<div class="empty-msg">Sin deudas registradas.</div>`;
     $("deudas-lista").querySelectorAll(".btn-pay-debt").forEach((b) =>
@@ -1533,6 +1567,15 @@
         await fetch(`/api/finanzas/deudas/${encodeURIComponent(b.dataset.id)}/pago`, {
           method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ monto }),
         });
+        await refrescarEstado();
+      })
+    );
+    $("deudas-lista").querySelectorAll(".btn-del-debt").forEach((b) =>
+      b.addEventListener("click", async () => {
+        if (!confirm(`¿Eliminar la deuda con ${b.dataset.acreedor}?`)) return;
+        b.disabled = true;
+        await fetch(`/api/finanzas/deudas/${encodeURIComponent(b.dataset.id)}`, { method: "DELETE" });
+        await refrescarEstado();
       })
     );
   }
@@ -1579,39 +1622,94 @@
     $("clientes-ledger").innerHTML = movs.length ? movs.map(filaMovimiento).join("") : `<div class="empty-msg">Sin movimientos de clientes todavía.</div>`;
   }
 
-  function enviarMovimiento(marca, tipo, categoria, concepto, monto) {
-    return fetch("/api/finanzas/movimientos", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ marca_id: marca, tipo, categoria, concepto, monto_usd: Number(monto) }),
-    });
+  async function refrescarEstado() {
+    try {
+      const resp = await fetch("/api/estado");
+      if (!resp.ok) return;
+      const msg = await resp.json();
+      if (msg.personal) state.personal = msg.personal;
+      if (msg.finanzas) state.finanzas = msg.finanzas;
+      if (msg.gerencia) state.gerencia = msg.gerencia;
+      if (msg.calidad) state.calidad = msg.calidad;
+      if (msg.ventas) state.ventas = msg.ventas;
+      if (msg.supabase) state.supabase = msg.supabase;
+      renderTodo();
+    } catch (_) {
+      /* fallback silencioso si no hay red */
+    }
   }
 
-  $("pers-form").addEventListener("submit", async (e) => {
+  async function enviarMovimiento(marca, tipo, categoria, concepto, monto) {
+    const montoNum = Number(String(monto || "").replace(",", "."));
+    if (!Number.isFinite(montoNum) || montoNum <= 0) {
+      throw new Error("Ingresa un monto válido mayor a 0.");
+    }
+    const resp = await fetch("/api/finanzas/movimientos", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ marca_id: marca, tipo, categoria, concepto, monto_usd: montoNum }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || !data.ok) throw new Error(data.error || "No se pudo guardar el movimiento.");
+    return data.movimiento;
+  }
+
+  async function manejarSubmitMovimiento(form, marca, tipoEl, catEl, concEl, montoEl, feedbackEl = null) {
+    const btn = form.querySelector('button[type="submit"]');
+    if (btn && btn.disabled) return;
+    const origTxt = btn ? btn.textContent : "";
+    if (btn) { btn.disabled = true; btn.textContent = "GUARDANDO..."; }
+    if (feedbackEl) { feedbackEl.textContent = ""; feedbackEl.className = "form-feedback"; }
+    try {
+      const mov = await enviarMovimiento(marca, tipoEl.value, catEl.value, concEl.value, montoEl.value);
+      concEl.value = "";
+      montoEl.value = "";
+      await refrescarEstado();
+      if (feedbackEl && mov) {
+        feedbackEl.textContent = `✓ ${mov.tipo === "ingreso" ? "Ingreso" : "Gasto"} de ${usd(mov.monto_usd)} (${mov.concepto}) registrado.`;
+        feedbackEl.className = "form-feedback ok";
+      }
+    } catch (err) {
+      if (feedbackEl) {
+        feedbackEl.textContent = `⚠️ ${err.message}`;
+        feedbackEl.className = "form-feedback err";
+      }
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = origTxt; }
+    }
+  }
+
+  $("pers-form").addEventListener("submit", (e) => {
     e.preventDefault();
-    await enviarMovimiento("javier_castellano", $("pers-tipo").value, $("pers-categoria").value, $("pers-concepto").value, $("pers-monto").value);
-    $("pers-concepto").value = ""; $("pers-monto").value = "";
+    manejarSubmitMovimiento(e.target, "javier_castellano", $("pers-tipo"), $("pers-categoria"), $("pers-concepto"), $("pers-monto"), $("pers-feedback"));
   });
-  $("leg-form").addEventListener("submit", async (e) => {
+  $("leg-form").addEventListener("submit", (e) => {
     e.preventDefault();
-    await enviarMovimiento("legatix", $("leg-tipo").value, $("leg-categoria").value, $("leg-concepto").value, $("leg-monto").value);
-    $("leg-concepto").value = ""; $("leg-monto").value = "";
+    manejarSubmitMovimiento(e.target, "legatix", $("leg-tipo"), $("leg-categoria"), $("leg-concepto"), $("leg-monto"));
   });
-  $("cli-form").addEventListener("submit", async (e) => {
+  $("cli-form").addEventListener("submit", (e) => {
     e.preventDefault();
-    await enviarMovimiento($("cli-marca").value, $("cli-tipo").value, $("cli-categoria").value, $("cli-concepto").value, $("cli-monto").value);
-    $("cli-concepto").value = ""; $("cli-monto").value = "";
+    manejarSubmitMovimiento(e.target, $("cli-marca").value, $("cli-tipo"), $("cli-categoria"), $("cli-concepto"), $("cli-monto"));
   });
   $("deuda-form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    await fetch("/api/finanzas/deudas", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        acreedor: $("deuda-acreedor").value, concepto: $("deuda-concepto").value,
-        saldo: Number($("deuda-saldo").value), cuota_minima: Number($("deuda-cuota").value),
-        tasa_pct: Number($("deuda-tasa").value || 0), dia_pago: Number($("deuda-dia").value),
-      }),
-    });
-    e.target.reset();
+    const btn = e.target.querySelector('button[type="submit"]');
+    if (btn && btn.disabled) return;
+    const origTxt = btn ? btn.textContent : "";
+    if (btn) { btn.disabled = true; btn.textContent = "GUARDANDO..."; }
+    try {
+      await fetch("/api/finanzas/deudas", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          acreedor: $("deuda-acreedor").value, concepto: $("deuda-concepto").value,
+          saldo: Number($("deuda-saldo").value), cuota_minima: Number($("deuda-cuota").value),
+          tasa_pct: Number($("deuda-tasa").value || 0), dia_pago: Number($("deuda-dia").value),
+        }),
+      });
+      e.target.reset();
+      await refrescarEstado();
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = origTxt; }
+    }
   });
 
   $("admin-subtabs").querySelectorAll(".subtab").forEach((t) =>
@@ -1651,6 +1749,9 @@
         const data = await resp.json();
         espera.textContent = data.ok ? data.respuesta : "No pude responder esa consulta.";
         if (data.ok && state.vozRespuestaActiva) hablarTexto(data.respuesta);
+        if (data.ok && ["fin_personal", "fin_legatix", "presupuestos_clientes"].includes(box.dataset.agente)) {
+          refrescarEstado();
+        }
       } catch (err) {
         espera.textContent = "Sin conexión con el servidor.";
       }

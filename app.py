@@ -166,6 +166,10 @@ class OficinaApp:
             return web.json_response({"ok": False, "error": "Marca inválida"}, status=400)
         return web.json_response({"ok": True, "movimiento": mov})
 
+    async def handle_eliminar_movimiento(self, request: web.Request) -> web.Response:
+        ok = await self.director.eliminar_movimiento_financiero(request.match_info["mov_id"])
+        return web.json_response({"ok": ok}, status=200 if ok else 404)
+
     # --- VENTAS: OPORTUNIDADES Y CIERRES ---
     async def handle_crear_venta(self, request: web.Request) -> web.Response:
         data = await request.json()
@@ -223,6 +227,10 @@ class OficinaApp:
         if not deuda:
             return web.json_response({"ok": False, "error": "Deuda no encontrada"}, status=404)
         return web.json_response({"ok": True, "deuda": deuda})
+
+    async def handle_eliminar_deuda(self, request: web.Request) -> web.Response:
+        ok = await self.director.eliminar_deuda_personal(request.match_info["deuda_id"])
+        return web.json_response({"ok": ok}, status=200 if ok else 404)
 
     async def handle_presupuesto(self, request: web.Request) -> web.Response:
         d = await request.json()
@@ -376,6 +384,7 @@ class OficinaApp:
         app.router.add_post("/api/agentes/{agente}/chat", self.handle_chat_agente)
         app.router.add_post("/api/finanzas/deudas", self.handle_crear_deuda)
         app.router.add_post("/api/finanzas/deudas/{deuda_id}/pago", self.handle_pagar_deuda)
+        app.router.add_delete("/api/finanzas/deudas/{deuda_id}", self.handle_eliminar_deuda)
         app.router.add_post("/api/marcas/{marca_id}/presupuesto", self.handle_presupuesto)
         app.router.add_post("/api/agentes/{agente}/orden", self.handle_orden_agente)
         async def healthz(_r: web.Request) -> web.Response:
@@ -392,6 +401,7 @@ class OficinaApp:
         app.router.add_post("/api/piezas/{pieza_id}/ajustes", self.handle_ajustes)
         app.router.add_post("/api/piezas/{pieza_id}/descartar", self.handle_descartar)
         app.router.add_post("/api/finanzas/movimientos", self.handle_crear_movimiento)
+        app.router.add_delete("/api/finanzas/movimientos/{mov_id}", self.handle_eliminar_movimiento)
         app.router.add_post("/api/ventas/oportunidades", self.handle_crear_venta)
         app.router.add_post("/api/ventas/oportunidades/{op_id}/cerrar", self.handle_cerrar_venta)
         app.router.add_static("/ui/", UI_DIR)

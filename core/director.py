@@ -80,6 +80,7 @@ class AgenteDirector:
         self.conducto_activo: str = ""
         self.marca_activa: str = ""
         self._lock_ejecucion = asyncio.Lock()
+        self._ultimos_movs: dict[tuple[Any, ...], tuple[float, dict[str, Any]]] = {}
         self._sembrar_apps(portafolio=False)
 
     def _lote_diario(self) -> list[str]:
@@ -1019,8 +1020,39 @@ class AgenteDirector:
     def estado_personal(self) -> dict[str, Any]:
         tot = self.memory.totales_mes("javier_castellano")
         deudas = self.memory.listar_deudas()
+        movimientos = self.memory.listar_movimientos_personales("javier_castellano", limite=100)
         plan = plan_pago(tot["ingreso"], tot["gasto"], [d for d in deudas if d["estado"] == "activa"])
-        return {"totales_mes": tot, "deudas": deudas, "plan": plan}
+        return {"totales_mes": tot, "deudas": deudas, "movimientos": movimientos, "plan": plan}
+
+    async def eliminar_deuda_personal(self, deuda_id: str) -> bool:
+        eliminada = self.memory.eliminar_deuda(deuda_id)
+        if not eliminada:
+            return False
+        self.supabase.programar_eliminacion("deudas", deuda_id)
+        await self._log(
+            "fin_personal",
+            f"Deuda eliminada: {eliminada['acreedor']} ({eliminada['concepto']} · ${eliminada['saldo']:.2f}).",
+            marca_id="javier_castellano",
+            nivel="alerta",
+            departamento="administracion",
+        )
+        await self._emitir_sincronizacion()
+        return True
+
+    async def eliminar_movimiento_financiero(self, mov_id: str) -> bool:
+        eliminado = self.memory.eliminar_movimiento(mov_id)
+        if not eliminado:
+            return False
+        self.supabase.programar_eliminacion("movimientos_financieros", mov_id)
+        await self._log(
+            "coord_administracion",
+            f"Movimiento eliminado: {eliminado['id']} ({eliminado['tipo'].upper()} ${eliminado['monto_usd']:.2f} · {eliminado['concepto']}).",
+            marca_id=eliminado["marca_id"],
+            nivel="alerta",
+            departamento="administracion",
+        )
+        await self._emitir_sincronizacion()
+        return True
 
     async def registrar_deuda_personal(
         self, acreedor: str, concepto: str, saldo: float, cuota_minima: float, tasa_pct: float, dia_pago: int
@@ -1101,47 +1133,70 @@ class AgenteDirector:
                 f"balance ${d.get('balance', 0):.2f}, presupuesto ${d.get('presupuesto', 0):.0f} ({d.get('uso_pct', 0)}% usado)"
             )
 
-        # Registrar movimiento por chat: "gasto 25 almuerzo" / "ingreso 300 asesoría"
-        reg = re.search(r"\b(ingreso|gasto)\s+\$?(\d+(?:[.,]\d+)?)\s*(.*)", bajo)
-        if reg and (agente != "presupuestos_clientes" or marca_id in clientes):
-            destino = marca_id if (agente == "presupuestos_clientes") else ids[0]
-            mov = await self.registrar_movimiento_financiero(
-                destino, reg.group(1), {"fin_personal": "Finanzas personales", "fin_legatix": "Legatix empresa"}.get(agente, "Cliente"),
-                texto[reg.start(3):].strip() or "Registrado por chat", float(reg.group(2).replace(",", ".")),
-            )
-            if mov:
-                return {"agente": agente, "nombre": nombre, "respuesta": f"Listo, registré un {mov['tipo']} de ${mov['monto_usd']:.2f} en {mov['marca_nombre']} ({mov['concepto']}) y Calidad lo auditó."}
+        # Registrar movimiento por chat (acepta «gasto 25 internet», «gasto de internet 25», «gasté 170 en alquiler», «ingreso 200 quincena»)
+        if "?" not in texto and "¿" not in texto:
+            tipo_reg, monto_reg, concepto_reg = "", 0.0, ""
+            reg1 = re.search(r"\b(ingreso|ingres[eé]|cobr[eé]|gasto|gast[eé]|pagu[eé])\s+(?:de\s+|en\s+)?\$?(\d+(?:[.,]\d+)?)\s*(.*)", bajo)
+            reg2 = re.search(r"\b(ingreso|gasto)\s+(?:de\s+|en\s+)?([a-záéíóúñ][^0-9$?]{1,40}?)\s+(?:de\s+|por\s+)?\$?(\d+(?:[.,]\d+)?)\b", bajo)
+            if reg1:
+                tipo_reg = "ingreso" if reg1.group(1).startswith(("ingres", "cobr")) else "gasto"
+                monto_reg = float(reg1.group(2).replace(",", "."))
+                concepto_reg = texto[reg1.start(3):].strip(" .,-:") or "Registrado por chat"
+            elif reg2:
+                tipo_reg = reg2.group(1)
+                monto_reg = float(reg2.group(3).replace(",", "."))
+                concepto_reg = texto[reg2.start(2):reg2.end(2)].strip(" .,-:") or "Registrado por chat"
+            if tipo_reg and monto_reg > 0 and (agente != "presupuestos_clientes" or marca_id in clientes):
+                destino = marca_id if (agente == "presupuestos_clientes") else ids[0]
+                mov = await self.registrar_movimiento_financiero(
+                    destino, tipo_reg, {"fin_personal": "Finanzas personales", "fin_legatix": "Legatix empresa"}.get(agente, "Cliente"),
+                    concepto_reg, monto_reg,
+                )
+                if mov:
+                    return {"agente": agente, "nombre": nombre, "respuesta": f"Listo, registré un {mov['tipo']} de ${mov['monto_usd']:.2f} en {mov['marca_nombre']} ({mov['concepto']}) y Calidad lo auditó."}
 
+        contexto_extra = ""
         if agente == "fin_personal":
             est = self.estado_personal()
             plan, tot = est["plan"], est["totales_mes"]
+            movs_per = est.get("movimientos", [])
+            ings_per = [m for m in movs_per if m["tipo"] == "ingreso"]
+            gsts_per = [m for m in movs_per if m["tipo"] == "gasto"]
             activas = [d for d in est["deudas"] if d["estado"] == "activa"]
+
+            detalle_ings = "\n".join(f"• {m['categoria']} — {m['concepto']}: +${float(m['monto_usd']):.2f} ({m['creado_en'][:10]})" for m in ings_per[:20]) or "• Sin ingresos personales registrados aún."
+            detalle_gsts = "\n".join(f"• {m['categoria']} — {m['concepto']}: -${float(m['monto_usd']):.2f} ({m['creado_en'][:10]})" for m in gsts_per[:20]) or "• Sin gastos personales registrados aún."
+            detalle_deudas = "\n".join(
+                f"• {d['acreedor']} ({d['concepto']}): saldo ${d['saldo']:.2f}, cuota mínima ${d['cuota_minima']:.2f}, vence día {d['dia_pago']}, tasa {d['tasa_pct']}%"
+                for d in activas
+            ) or "• Sin deudas activas."
+            contexto_extra = (
+                f"INGRESOS PERSONALES DEL MES (${tot['ingreso']:.2f}):\n{detalle_ings}\n\n"
+                f"GASTOS PERSONALES DEL MES (${tot['gasto']:.2f}):\n{detalle_gsts}\n\n"
+                f"DISPONIBLE: ${plan['disponible']:.2f} · RESERVA (10%): ${plan['reserva']:.2f} · PARA DEUDAS: ${plan['para_deudas']:.2f}\n\n"
+                f"DEUDAS ACTIVAS (${plan['deuda_total']:.2f}, mínimas ${plan['minimas_total']:.2f}):\n{detalle_deudas}"
+            )
+
             quiere_plan = any(k in bajo for k in ("pagar", "pago", "plan", "recomend", "como", "cómo"))
             if any(k in bajo for k in ("deb", "deuda", "adeud", "acreedor")) and not quiere_plan:
-                if not activas:
-                    resp = "No tienes deudas activas registradas."
-                else:
-                    resp = "Tus deudas activas:\n" + "\n".join(
-                        f"• {d['acreedor']} ({d['concepto']}): saldo ${d['saldo']:.2f}, cuota mínima ${d['cuota_minima']:.2f}, vence el día {d['dia_pago']}, tasa {d['tasa_pct']}%"
-                        for d in activas
-                    ) + f"\nTotal adeudado: ${plan['deuda_total']:.2f}."
+                resp = f"Tus deudas activas:\n{detalle_deudas}\nTotal adeudado: ${plan['deuda_total']:.2f}."
             elif quiere_plan:
                 if not activas:
                     resp = "No tienes deudas por pagar. " + " ".join(plan["recomendaciones"])
                 else:
-                    resp = f"Con ingresos de ${plan['ingreso_mes']:.2f} y gastos de ${plan['gastos_mes']:.2f} este mes, tu disponible es ${plan['disponible']:.2f} (reserva ${plan['reserva']:.2f}).\n"
+                    resp = f"Con ingresos de ${plan['ingreso_mes']:.2f} y gastos personales de ${plan['gastos_mes']:.2f} este mes, tu disponible es ${plan['disponible']:.2f} (reserva ${plan['reserva']:.2f}).\n"
                     resp += "Plan de pagos:\n" + "\n".join(
                         f"• {p['acreedor']} (día {p['dia_pago']}): mínimo ${p['pago_minimo']:.2f}" + (f" + extra ${p['pago_extra']:.2f}" if p["pago_extra"] else "")
                         for p in plan["pagos"]
                     )
                     resp += "\n" + "\n".join(plan["alertas"] + plan["recomendaciones"])
             elif any(k in bajo for k in ("ingres", "gane", "gané", "cobr")):
-                resp = f"Este mes llevas ingresos personales por ${tot['ingreso']:.2f}."
+                resp = f"Tus ingresos personales este mes suman ${tot['ingreso']:.2f}:\n{detalle_ings}"
             elif "gast" in bajo:
-                resp = f"Este mes llevas gastos personales por ${tot['gasto']:.2f}."
+                resp = f"Tus gastos personales este mes suman ${tot['gasto']:.2f}:\n{detalle_gsts}"
             else:
                 resp = (
-                    f"Resumen personal del mes: ingresos ${tot['ingreso']:.2f}, gastos ${tot['gasto']:.2f}, disponible ${plan['disponible']:.2f}, "
+                    f"Resumen personal del mes: ingresos ${tot['ingreso']:.2f}, gastos personales ${tot['gasto']:.2f}, disponible ${plan['disponible']:.2f}, "
                     f"deuda total ${plan['deuda_total']:.2f} (cuotas mínimas ${plan['minimas_total']:.2f}). "
                     "Pregúntame por tus deudas, cómo pagarlas, ingresos o gastos; o registra con «gasto 25 almuerzo»."
                 )
@@ -1156,16 +1211,16 @@ class AgenteDirector:
             else:
                 resp = "Resumen:\n" + "\n".join("• " + linea_marca(mid) for mid in ids) + "\nPregúntame por presupuestos, balance o movimientos; o registra con «gasto 120 pauta»."
         if self.llm.disponible:
-            contexto = "\n".join(linea_marca(mid) for mid in ids)
+            contexto = contexto_extra or "\n".join(linea_marca(mid) for mid in ids)
             sistema = (
                 f"Eres «{nombre}», encargado de esta sección financiera en la oficina de Javier Castellano. "
                 "Responde en español, claro y directo, como un asesor financiero de confianza. Usa SOLO las cifras de los datos; "
                 "si falta un dato, dilo. No inventes números."
             )
             prompt = (
-                f"Pregunta de Javier: {texto}\n\nRESUMEN DE MARCAS:\n{contexto}\n\n"
-                f"DATOS EXACTOS DEL SISTEMA PARA ESTA PREGUNTA:\n{resp}\n\n"
-                "Responde la pregunta apoyándote en esos datos y, cuando aplique, da una recomendación concreta (máx. 8 líneas)."
+                f"Pregunta de Javier: {texto}\n\nDESGLOSE REAL EN BASE DE DATOS:\n{contexto}\n\n"
+                f"RESPUESTA BASE CALCULADA:\n{resp}\n\n"
+                "Responde la pregunta apoyándote en esos datos exactos y, cuando aplique, da una recomendación concreta (máx. 10 líneas)."
             )
             mejorada = await self.llm.generar(sistema, prompt, temperatura=0.4, max_tokens=1024)
             if mejorada:
@@ -2072,6 +2127,25 @@ class AgenteDirector:
         if not marca:
             return None
 
+        # Protección anti-doble-clic (evita duplicados idénticos en menos de 4 segundos)
+        import time as _time
+        ahora_ts = _time.monotonic()
+        clave_dup = (
+            marca_id,
+            "ingreso" if tipo.lower() == "ingreso" else "gasto",
+            categoria.strip().lower(),
+            concepto.strip().lower(),
+            round(abs(float(monto_usd)), 2),
+        )
+        previo = self._ultimos_movs.get(clave_dup)
+        if previo and (ahora_ts - previo[0]) < 4.0:
+            return previo[1]
+
+        mov = self.coord_administracion.crear_movimiento_manual(marca, tipo, categoria, concepto, monto_usd)
+        self._ultimos_movs[clave_dup] = (ahora_ts, mov)
+        if len(self._ultimos_movs) > 100:
+            self._ultimos_movs = {k: v for k, v in self._ultimos_movs.items() if ahora_ts - v[0] < 10.0}
+
         await self._actualizar_agente(
             "coord_administracion",
             "procesando",
@@ -2080,8 +2154,8 @@ class AgenteDirector:
             marca=marca,
             conducto="gerencia->administracion",
         )
-        mov = self.coord_administracion.crear_movimiento_manual(marca, tipo, categoria, concepto, monto_usd)
         guardado = self.memory.registrar_movimiento(mov)
+        self._ultimos_movs[clave_dup] = (ahora_ts, guardado)
         resumen_fin = self.memory.resumen_financiero(self.config["marcas"])
         salud = await self.coord_administracion.evaluar_salud_financiera(marca, resumen_fin)
 

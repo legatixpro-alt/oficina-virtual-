@@ -2,17 +2,27 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE_DIR / "data"
 DB_PATH = DATA_DIR / "oficina.db"
 
+try:
+    TZ_CARACAS = ZoneInfo("America/Caracas")
+except Exception:
+    TZ_CARACAS = timezone(timedelta(hours=-4))
+
+
+def _now_dt() -> datetime:
+    return datetime.now(TZ_CARACAS)
+
 
 def _now() -> str:
-    return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    return _now_dt().strftime("%Y-%m-%d %H:%M:%S")
 
 
 class OfficeMemory:
@@ -625,13 +635,43 @@ class OfficeMemory:
         data["pago_aplicado"] = round(pago, 2)
         return data
 
-    def totales_mes(self, marca_id: str) -> dict[str, float]:
-        mes = datetime.now().strftime("%Y-%m")
+    def listar_movimientos_personales(self, marca_id: str = "javier_castellano", limite: int = 100) -> list[dict[str, Any]]:
+        """Movimientos reales del usuario (excluye costos simulados de producción IA de marketing)."""
         with self._connect() as conn:
             rows = conn.execute(
                 """
+                SELECT * FROM movimientos_financieros
+                WHERE marca_id = ? AND COALESCE(origen, '') != 'automatico_marketing'
+                ORDER BY creado_en DESC, rowid DESC LIMIT ?
+                """,
+                (marca_id, limite),
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    def eliminar_movimiento(self, mov_id: str) -> dict[str, Any] | None:
+        with self._connect() as conn:
+            row = conn.execute("SELECT * FROM movimientos_financieros WHERE id = ?", (mov_id,)).fetchone()
+            if not row:
+                return None
+            conn.execute("DELETE FROM movimientos_financieros WHERE id = ?", (mov_id,))
+        return dict(row)
+
+    def eliminar_deuda(self, deuda_id: str) -> dict[str, Any] | None:
+        with self._connect() as conn:
+            row = conn.execute("SELECT * FROM deudas WHERE id = ?", (deuda_id,)).fetchone()
+            if not row:
+                return None
+            conn.execute("DELETE FROM deudas WHERE id = ?", (deuda_id,))
+        return dict(row)
+
+    def totales_mes(self, marca_id: str, incluir_marketing_ia: bool = False) -> dict[str, float]:
+        mes = _now_dt().strftime("%Y-%m")
+        filtro_origen = "" if incluir_marketing_ia else " AND COALESCE(origen, '') != 'automatico_marketing'"
+        with self._connect() as conn:
+            rows = conn.execute(
+                f"""
                 SELECT tipo, SUM(monto_usd) as total FROM movimientos_financieros
-                WHERE marca_id = ? AND creado_en LIKE ?
+                WHERE marca_id = ? AND creado_en LIKE ?{filtro_origen}
                 GROUP BY tipo
                 """,
                 (marca_id, f"{mes}%"),

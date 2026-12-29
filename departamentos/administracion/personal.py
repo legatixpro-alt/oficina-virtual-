@@ -90,10 +90,17 @@ def plan_pago(
             alertas.append("Tus gastos igualan o superan tus ingresos este mes: no hay margen para pagar deudas.")
             recomendaciones.append("Reduce gastos no esenciales o aumenta ingresos antes de asumir nuevas deudas.")
         if objetivo:
-            recomendaciones.append(
-                f"Estrategia avalancha: paga primero el extra a {objetivo['acreedor']} "
-                f"({float(objetivo.get('tasa_pct', 0)):.1f}% anual), la deuda más cara."
-            )
+            tasa_obj = float(objetivo.get("tasa_pct", 0))
+            if tasa_obj > 0:
+                recomendaciones.append(
+                    f"Estrategia avalancha: paga primero el extra a {objetivo['acreedor']} "
+                    f"({tasa_obj:.1f}% anual), la deuda más cara."
+                )
+            else:
+                recomendaciones.append(
+                    f"Estrategia bola de nieve (0% de interés): aplica el extra primero a {objetivo['acreedor']} "
+                    f"(${float(objetivo['saldo']):.2f}) para liquidar saldos menores cuanto antes."
+                )
         recomendaciones.append("Paga siempre las cuotas mínimas antes de la fecha de vencimiento para evitar mora.")
         recomendaciones.append(f"Mantén una reserva de emergencia: ${reserva:.2f} este mes ({int(reserva_pct * 100)}% de tu disponible).")
         if meses is not None and meses > 0:
