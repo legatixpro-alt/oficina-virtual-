@@ -145,6 +145,8 @@
       state.config = msg.config;
       state.llm = msg.llm;
       state.meta = msg.meta;
+      state.multired = msg.multired;
+      state.herramientasMarketing = msg.herramientas_marketing;
       state.supabase = msg.supabase;
       state.ghl = msg.ghl;
       state.clientes = msg.clientes || [];
@@ -209,6 +211,8 @@
       if (msg.apps) state.apps = msg.apps;
       if (msg.llm) state.llm = msg.llm;
       if (msg.meta) state.meta = msg.meta;
+      if (msg.multired) state.multired = msg.multired;
+      if (msg.herramientas_marketing) state.herramientasMarketing = msg.herramientas_marketing;
       if (msg.supabase) state.supabase = msg.supabase;
       if (msg.ghl) state.ghl = msg.ghl;
       if (msg.finanzas) state.finanzas = msg.finanzas;
@@ -241,6 +245,52 @@
     renderSupabase();
     renderGhl();
     renderProgramacion();
+    renderHerramientasMarketing();
+  }
+
+  function renderHerramientasMarketing() {
+    const h = state.herramientasMarketing;
+    const pills = $("mkt-tools-pills");
+    const sum = $("mkt-tools-summary");
+    if (!h || !pills || !sum) return;
+    const w = h.worker_video || {};
+    const cola = w.cola || {};
+    const mr = h.multired || {};
+    const metaOn = Boolean(h.meta?.activo);
+    const workerOn = Boolean(w.en_linea);
+    const herrsTxt = (w.herramientas && w.herramientas.length)
+      ? w.herramientas.join(" · ")
+      : "faster-whisper · librosa · ElevenLabs/Edge-TTS · HyperFrames · FFmpeg";
+    const dirAislado = w.directorio_aislado || "data/render_queue";
+    sum.textContent = workerOn
+      ? `Worker Local EN LÍNEA (${w.host}) · ${cola.listos_con_video || 0} Reels con MP4 · ${cola.solicitados || 0} en cola · ${cola.pendientes_sin_video || 0} sin render.`
+      : `Worker Local en reposo · ${cola.listos_con_video || 0} Reels con MP4 · ${cola.solicitados || 0} solicitados · ${cola.pendientes_sin_video || 0} pendientes de render 9:16.`;
+    pills.innerHTML = [
+      `<span class="tool-pill ${h.gemini?.activo ? "tool-on" : "tool-off"}">🧠 Gemini IA</span>`,
+      `<span class="tool-pill ${metaOn ? "tool-on" : "tool-warn"}">📱 Meta IG/FB</span>`,
+      `<span class="tool-pill ${mr.configurado ? "tool-on" : "tool-warn"}">🎵 TikTok / Multired (${esc(mr.configurado ? (mr.modo || mr.proveedor) : "pendiente .env")})</span>`,
+      `<span class="tool-pill ${workerOn ? "tool-on" : "tool-idle"}">🎬 Worker Video 9:16 (${workerOn ? "EN LÍNEA" : "LOCAL"}: ${esc(herrsTxt)})</span>`,
+      `<span class="tool-pill tool-idle" title="Carpeta aislada del entorno de edición local">🔒 Cola aislada: ${esc(dirAislado)}</span>`,
+    ].join("");
+  }
+
+  if ($("btn-probar-multired")) {
+    $("btn-probar-multired").addEventListener("click", async () => {
+      const btn = $("btn-probar-multired");
+      const fb = $("mkt-tools-feedback");
+      btn.disabled = true;
+      if (fb) fb.textContent = "Verificando conector multired TikTok...";
+      try {
+        const resp = await fetch("/api/multired/probar", { method: "POST" });
+        const data = await resp.json();
+        if (fb) fb.textContent = `${data.ok ? "✅" : "⚠️"} ${data.mensaje || "Sin respuesta"}`;
+        await refrescarEstado();
+      } catch (err) {
+        if (fb) fb.textContent = `⚠️ Error probando multired: ${err.message}`;
+      } finally {
+        btn.disabled = false;
+      }
+    });
   }
 
   function poblarSelectsMarcas() {
@@ -1183,10 +1233,17 @@
     state.modalPiezaId = piezaId;
 
     const preview = buildGraphicMarkup(pieza, false);
-    $("modal-canvas").setAttribute("style", preview.style);
-    $("modal-canvas").innerHTML = preview.html;
-
     const g = pieza.grafica || {};
+    const mediaUrl = String(g.media_url || "").trim();
+    const esVideo = /\.(mp4|webm|mov)(\?.*)?$/i.test(mediaUrl);
+    if (esVideo) {
+      $("modal-canvas").setAttribute("style", "background:#000;padding:0;overflow:hidden;");
+      $("modal-canvas").innerHTML = `<video src="${esc(mediaUrl)}" controls playsinline style="width:100%;height:100%;object-fit:contain;display:block;background:#000;"></video>`;
+    } else {
+      $("modal-canvas").setAttribute("style", preview.style);
+      $("modal-canvas").innerHTML = preview.html;
+    }
+
     const charItems = [];
     if (g.personaje_url) {
       charItems.push(`<div class="char-ref"><img src="${esc(g.personaje_url)}" alt="Personaje" /><span>${esc(g.personaje_nombre || "Personaje oficial")}</span></div>`);
@@ -1252,6 +1309,111 @@
           </div>`
         )
         .join("");
+      return;
+    }
+
+    if (state.modalTab === "produccion") {
+      const g = pieza.grafica || {};
+      const prod = g.produccion || {};
+      const est = prod.estado || (g.media_url ? "listo" : "pendiente");
+      const prompts = prod.prompts_flow || [];
+      const stack = prod.stack || {
+        voz: "ElevenLabs / Edge-TTS masterizado -16 LUFS",
+        subtitulos: "faster-whisper (palabra por palabra)",
+        ritmo: "librosa (beat sync)",
+        edicion: "HyperFrames + FFmpeg + clips opcionales Google Flow (carpeta aislada)",
+      };
+      const metaRend = [
+        prod.duracion_seg ? `Duración: ${prod.duracion_seg}s` : "",
+        prod.peso_mb ? `Peso: ${prod.peso_mb} MB` : "",
+        prod.motor_voz ? `Voz: ${prod.motor_voz}` : "",
+        prod.palabras_subtituladas ? `Subtítulos: ${prod.palabras_subtituladas} palabras` : "",
+        prod.bpm ? `Ritmo: ${prod.bpm} BPM` : "",
+      ].filter(Boolean).join(" · ");
+
+      box.innerHTML = `
+        <div class="scene-block">
+          <div class="scene-time">PLAN DE PRODUCCIÓN VIRAL 9:16 · ${esc(est.toUpperCase())}</div>
+          <div><strong>Formato objetivo:</strong> ${esc(prod.formato_salida || "1080x1920 · 9:16 · H.264/yuv420p/AAC · <32MB")}</div>
+          <div><strong>Stack local aislado:</strong> ${esc(stack.voz)} | ${esc(stack.subtitulos)} | ${esc(stack.ritmo)} | ${esc(stack.edicion)}</div>
+          ${prod.directorio_aislado ? `<div><strong>Directorio aislado:</strong> <code>${esc(prod.directorio_aislado)}</code></div>` : ""}
+          ${metaRend ? `<div><strong>Resultado render:</strong> ${esc(metaRend)}</div>` : ""}
+          ${g.media_url ? `<div><strong>Archivo listo:</strong> <a href="${esc(g.media_url)}" target="_blank" rel="noopener" style="color:#f3d89b">${esc(g.media_url)}</a></div>` : ""}
+          ${prod.error ? `<div style="color:#ff8080"><strong>Último error:</strong> ${esc(prod.error)}</div>` : ""}
+          <div class="prod-actions-row">
+            <button class="btn-gold" id="btn-encolar-render" type="button">🎬 Enviar a cola de render local</button>
+          </div>
+          <div class="prod-url-row">
+            <input type="url" id="input-media-url" value="${esc(g.media_url || "")}" placeholder="Pegar URL pública del MP4/imagen (Supabase Storage, Flow, etc.)..." />
+            <button class="btn-outline" id="btn-guardar-media-url" type="button">Guardar media_url</button>
+          </div>
+          <small id="prod-feedback" class="schedule-feedback"></small>
+        </div>
+        ${prompts.length ? `<div class="scene-block">
+          <div class="scene-time">PROMPTS HIPERREALISTAS 9:16 (GOOGLE FLOW)</div>
+          ${prompts.map((pr) => `<div class="flow-prompt-item"><strong>Escena ${esc(pr.escena)} (${esc(pr.tiempo)}):</strong><pre>${esc(pr.prompt_flow)}</pre></div>`).join("")}
+        </div>` : `<div class="scene-block">Al enviar esta pieza a la cola (o en las piezas nuevas), se generan automáticamente el guion limpio de voz y los prompts hiperrealistas 9:16 por escena.</div>`}
+      `;
+
+      const btnEnc = $("btn-encolar-render");
+      if (btnEnc) {
+        btnEnc.addEventListener("click", async () => {
+          btnEnc.disabled = true;
+          const fb = $("prod-feedback");
+          try {
+            const resp = await fetch(`/api/piezas/${encodeURIComponent(pieza.id)}/produccion`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ estado: "solicitado" }),
+            });
+            const data = await resp.json();
+            if (!resp.ok || !data.ok) throw new Error(data.error || "Error");
+            if (data.pieza) {
+              const idx = state.piezas.findIndex((x) => x.id === data.pieza.id);
+              if (idx >= 0) state.piezas[idx] = data.pieza;
+              abrirModal(data.pieza.id);
+            }
+            const fb2 = $("prod-feedback");
+            if (fb2) fb2.textContent = "✅ Encolada en cola aislada. Ejecuta workers\\iniciar_worker_local.ps1 para renderizar el MP4 9:16.";
+            await refrescarEstado();
+          } catch (err) {
+            if (fb) fb.textContent = `⚠️ ${err.message}`;
+          } finally {
+            btnEnc.disabled = false;
+          }
+        });
+      }
+
+      const btnUrl = $("btn-guardar-media-url");
+      if (btnUrl) {
+        btnUrl.addEventListener("click", async () => {
+          const url = ($("input-media-url")?.value || "").trim();
+          const fb = $("prod-feedback");
+          if (!url) { if (fb) fb.textContent = "Pega primero una URL pública válida."; return; }
+          btnUrl.disabled = true;
+          try {
+            const resp = await fetch(`/api/piezas/${encodeURIComponent(pieza.id)}/produccion`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ media_url: url, estado: "listo" }),
+            });
+            const data = await resp.json();
+            if (!resp.ok || !data.ok) throw new Error(data.error || "Error");
+            if (data.pieza) {
+              const idx = state.piezas.findIndex((x) => x.id === data.pieza.id);
+              if (idx >= 0) state.piezas[idx] = data.pieza;
+              abrirModal(data.pieza.id);
+            }
+            const fb2 = $("prod-feedback");
+            if (fb2) fb2.textContent = "✅ media_url guardada y lista para publicar en Instagram, Facebook y TikTok.";
+            await refrescarEstado();
+          } catch (err) {
+            if (fb) fb.textContent = `⚠️ ${err.message}`;
+          } finally {
+            btnUrl.disabled = false;
+          }
+        });
+      }
       return;
     }
 
@@ -1633,6 +1795,9 @@
       if (msg.calidad) state.calidad = msg.calidad;
       if (msg.ventas) state.ventas = msg.ventas;
       if (msg.supabase) state.supabase = msg.supabase;
+      if (msg.multired) state.multired = msg.multired;
+      if (msg.herramientas_marketing) state.herramientasMarketing = msg.herramientas_marketing;
+      if (msg.piezas) state.piezas = msg.piezas;
       renderTodo();
     } catch (_) {
       /* fallback silencioso si no hay red */

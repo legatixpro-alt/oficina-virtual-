@@ -5,12 +5,13 @@ from typing import Any
 
 from departamentos.marketing.graficas import AgenteGraficas
 from departamentos.marketing.guionista import AgenteGuionista
+from departamentos.marketing.productor import AgenteProductorVideo
 from departamentos.marketing.publicador import AgentePublicador
 from departamentos.marketing.tendencias import AgenteTendencias
 
 
 class CoordinadorMarketing:
-    """Coordinador del Departamento de Marketing: recibe órdenes de Gerencia y dirige a los 4 especialistas."""
+    """Coordinador del Departamento de Marketing: recibe órdenes de Gerencia y dirige a los especialistas."""
 
     nombre = "Coordinador de Marketing"
     departamento = "marketing"
@@ -20,6 +21,7 @@ class CoordinadorMarketing:
         self.tendencias = AgenteTendencias()
         self.guionista = AgenteGuionista()
         self.graficas = AgenteGraficas()
+        self.productor = AgenteProductorVideo()
         self.publicador = AgentePublicador()
 
     async def preparar_brief_operativo(

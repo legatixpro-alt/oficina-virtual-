@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Orbitron:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/ui/styles.css?v=20261228f" />
+  <link rel="stylesheet" href="/ui/styles.css?v=20261228g" />
 </head>
 <body>
   <div class="ambient-backdrop" aria-hidden="true"></div>
@@ -311,6 +311,19 @@
           <button class="btn-outline" id="btn-sched-save" type="button">Guardar</button>
           <button class="btn-gold" id="btn-generar-manana" type="button">🗓️ Generar parrilla mañana</button>
         </div>
+      </div>
+
+      <!-- PANEL DE HERRAMIENTAS DE PRODUCCIÓN VIRAL Y CONECTOR LOCAL (DEP-MKT) -->
+      <div class="mkt-tools-banner" id="mkt-tools-panel">
+        <div class="mkt-tools-head">
+          <strong>🛠️ PLAN DE PRODUCCIÓN VIRAL 9:16 · MULTIRED TIKTOK · WORKER LOCAL AISLADO</strong>
+          <div class="mkt-tools-head-right">
+            <span id="mkt-tools-summary">Cargando stack de producción...</span>
+            <button class="btn-outline btn-mini-test" id="btn-probar-multired" type="button">🎵 Probar TikTok / Multired</button>
+          </div>
+        </div>
+        <div class="mkt-tools-pills" id="mkt-tools-pills"></div>
+        <small id="mkt-tools-feedback" class="mkt-tools-feedback"></small>
       </div>
 
       <div class="approval-bar">
@@ -709,6 +722,7 @@
 
           <div class="modal-tabs">
             <button class="m-tab active" data-mtab="guion" type="button">Guion y Escenas</button>
+            <button class="m-tab" data-mtab="produccion" type="button">🎬 Producción Video</button>
             <button class="m-tab" data-mtab="copies" type="button">Copies (IG · TT · FB)</button>
             <button class="m-tab" data-mtab="tendencia" type="button">Tendencia</button>
             <button class="m-tab" data-mtab="calidad" type="button">Auditoría QA</button>
@@ -758,6 +772,6 @@
     </div>
   </div>
 
-  <script src="/ui/app.js?v=20261228f"></script>
+  <script src="/ui/app.js?v=20261228g"></script>
 </body>
 </html>

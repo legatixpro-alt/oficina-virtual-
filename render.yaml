@@ -40,6 +40,20 @@ services:
         sync: false
       - key: GHL_WEBHOOK_SECRET
         sync: false
+      - key: MULTIRRED_PROVIDER
+        value: postrippl
+      - key: MULTIRRED_API_URL
+        sync: false
+      - key: MULTIRRED_API_KEY
+        sync: false
+      - key: TIKTOK_ACCESS_TOKEN
+        sync: false
+      - key: TIKTOK_MODE
+        value: inbox
+      - key: WORKER_VIDEO_TOKEN
+        sync: false
+      - key: SUPABASE_STORAGE_BUCKET
+        value: piezas-media
       - key: APP_USER
         value: javier
       - key: APP_PASSWORD

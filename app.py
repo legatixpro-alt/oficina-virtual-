@@ -16,18 +16,35 @@ from core.memory import BASE_DIR, OfficeMemory
 
 UI_DIR = BASE_DIR / "ui"
 ASSETS_DIR = BASE_DIR / "assets"
+RENDER_EXPORTS_DIR = BASE_DIR / "data" / "render_queue" / "exports"
+RENDER_EXPORTS_DIR.mkdir(parents=True, exist_ok=True)
 
 # Rutas con su propia defensa (secreto propio, campo trampa y límite por IP): no piden la clave de acceso
 RUTAS_SIN_CLAVE = {"/healthz", "/api/ghl/webhook", "/api/leads/web"}
+RUTAS_WORKER_EXACTAS = {"/api/produccion/cola", "/api/produccion/heartbeat", "/api/marketing/herramientas"}
+
+
+def _es_ruta_worker(path: str) -> bool:
+    if path in RUTAS_WORKER_EXACTAS:
+        return True
+    return path.startswith("/api/piezas/") and path.endswith("/produccion")
 
 
 @web.middleware
 async def auth_basica(request: web.Request, handler: Any) -> web.StreamResponse:
-    """Clave de acceso opcional: si existe APP_PASSWORD (p. ej. en Render) toda la oficina la exige."""
+    """Clave de acceso opcional: si existe APP_PASSWORD (p. ej. en Render) toda la oficina la exige.
+
+    El Worker Local de Video solo puede autenticarse con X-Worker-Token sobre las rutas de producción.
+    """
     env = _cargar_env()
     clave = env.get("APP_PASSWORD", "")
-    if not clave or request.path in RUTAS_SIN_CLAVE:
+    if not clave or request.path in RUTAS_SIN_CLAVE or request.path.startswith("/media/"):
         return await handler(request)
+    if _es_ruta_worker(request.path):
+        worker_tok = env.get("WORKER_VIDEO_TOKEN", "").strip()
+        recibido_tok = request.headers.get("X-Worker-Token", "").strip()
+        if worker_tok and recibido_tok and hmac.compare_digest(recibido_tok.encode(), worker_tok.encode()):
+            return await handler(request)
     usuario = env.get("APP_USER", "javier")
     cab = request.headers.get("Authorization", "")
     if cab.startswith("Basic "):
@@ -148,6 +165,41 @@ class OficinaApp:
     async def handle_descartar(self, request: web.Request) -> web.Response:
         pieza_id = request.match_info["pieza_id"]
         pieza = await self.director.descartar_pieza(pieza_id)
+        if not pieza:
+            return web.json_response({"ok": False, "error": "Pieza no encontrada"}, status=404)
+        return web.json_response({"ok": True, "pieza": pieza})
+
+    # --- MARKETING: PLAN VIRAL 9:16, MULTIRED TIKTOK Y CONECTOR DE RENDERIZADO LOCAL ---
+    async def handle_marketing_herramientas(self, request: web.Request) -> web.Response:
+        return web.json_response({"ok": True, "herramientas": self.director.estado_herramientas_marketing()})
+
+    async def handle_multired_probar(self, request: web.Request) -> web.Response:
+        res = await self.director.multired.probar()
+        await self.director._emitir_sincronizacion()
+        return web.json_response(res)
+
+    async def handle_produccion_cola(self, request: web.Request) -> web.Response:
+        solo = request.query.get("solo_solicitados", "0") in ("1", "true", "si")
+        tipo = request.query.get("tipo", "reel")
+        limite = min(50, max(1, int(request.query.get("limite", "20") or 20)))
+        cola = self.director.listar_cola_produccion(solo_solicitados=solo, tipo=tipo, limite=limite)
+        return web.json_response({"ok": True, "total": len(cola), "cola": cola})
+
+    async def handle_produccion_heartbeat(self, request: web.Request) -> web.Response:
+        try:
+            data = await request.json()
+        except Exception:
+            data = {}
+        est = await self.director.registrar_heartbeat_worker(data if isinstance(data, dict) else {})
+        return web.json_response({"ok": True, "herramientas": est})
+
+    async def handle_actualizar_produccion(self, request: web.Request) -> web.Response:
+        pieza_id = request.match_info["pieza_id"]
+        try:
+            data = await request.json()
+        except Exception:
+            return web.json_response({"ok": False, "error": "JSON inválido"}, status=400)
+        pieza = await self.director.actualizar_produccion_pieza(pieza_id, data if isinstance(data, dict) else {})
         if not pieza:
             return web.json_response({"ok": False, "error": "Pieza no encontrada"}, status=404)
         return web.json_response({"ok": True, "pieza": pieza})
@@ -400,12 +452,18 @@ class OficinaApp:
         app.router.add_post("/api/piezas/{pieza_id}/programar", self.handle_reprogramar)
         app.router.add_post("/api/piezas/{pieza_id}/ajustes", self.handle_ajustes)
         app.router.add_post("/api/piezas/{pieza_id}/descartar", self.handle_descartar)
+        app.router.add_post("/api/piezas/{pieza_id}/produccion", self.handle_actualizar_produccion)
+        app.router.add_get("/api/marketing/herramientas", self.handle_marketing_herramientas)
+        app.router.add_post("/api/multired/probar", self.handle_multired_probar)
+        app.router.add_get("/api/produccion/cola", self.handle_produccion_cola)
+        app.router.add_post("/api/produccion/heartbeat", self.handle_produccion_heartbeat)
         app.router.add_post("/api/finanzas/movimientos", self.handle_crear_movimiento)
         app.router.add_delete("/api/finanzas/movimientos/{mov_id}", self.handle_eliminar_movimiento)
         app.router.add_post("/api/ventas/oportunidades", self.handle_crear_venta)
         app.router.add_post("/api/ventas/oportunidades/{op_id}/cerrar", self.handle_cerrar_venta)
         app.router.add_static("/ui/", UI_DIR)
         app.router.add_static("/assets/", ASSETS_DIR)
+        app.router.add_static("/media/", RENDER_EXPORTS_DIR)
 
         async def sync_inicial() -> None:
             # En segundo plano: el puerto se abre de inmediato (Render exige responder rápido)

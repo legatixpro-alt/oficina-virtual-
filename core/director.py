@@ -11,6 +11,7 @@ from core.ghl import GoHighLevelConnector
 from core.llm import GeminiLLM
 from core.meta import MetaPublisher
 from core.memory import BASE_DIR, OfficeMemory
+from core.multired import MultiredPublisher
 from core.supabase_sync import SupabaseSync
 from departamentos.administracion.finanzas import AgenteAdministracion
 from departamentos.administracion.personal import plan_pago
@@ -51,8 +52,17 @@ class AgenteDirector:
         # capa de razonamiento (Gemini): la usan Tendencias, Guionista, Ventas Digitales y los chats financieros
         self.llm = GeminiLLM()
         self.meta = MetaPublisher()
+        self.multired = MultiredPublisher()
         self.supabase = SupabaseSync()
         self.ghl = GoHighLevelConnector()
+        self._worker_video: dict[str, Any] = {
+            "ultimo_ping_ts": 0.0,
+            "ultimo_ping": "",
+            "host": "",
+            "directorio_aislado": "",
+            "herramientas": [],
+            "renders_completados": 0,
+        }
         self.coord_marketing.tendencias.llm = self.llm
         self.coord_marketing.guionista.llm = self.llm
 
@@ -138,6 +148,8 @@ class AgenteDirector:
             "apps": self.estado_apps(),
             "llm": self.llm.estado(),
             "meta": self.meta.estado(),
+            "multired": self.multired.estado(),
+            "herramientas_marketing": self.estado_herramientas_marketing(),
             "supabase": self.supabase.estado(),
             "ghl": self.ghl.estado(),
             "finanzas": {
@@ -217,6 +229,8 @@ class AgenteDirector:
                 "apps": estado["apps"],
                 "llm": estado["llm"],
                 "meta": estado["meta"],
+                "multired": estado["multired"],
+                "herramientas_marketing": estado["herramientas_marketing"],
                 "supabase": estado["supabase"],
                 "ghl": estado["ghl"],
                 "finanzas": estado["finanzas"],
@@ -626,6 +640,9 @@ class AgenteDirector:
                         grafica = await self.coord_marketing.graficas.disenar(
                             marca, guion, tendencia, tipo_pieza
                         )
+                        grafica["produccion"] = self.coord_marketing.productor.preparar_plan(
+                            marca, guion, grafica, tendencia, tipo_pieza
+                        )
                         await self._actualizar_agente(
                             "graficas",
                             "completado",
@@ -761,6 +778,9 @@ class AgenteDirector:
                                 "hora_sugerida": slot_prueba.split(" ")[1],
                                 "pieza_padre_id": pieza_id,
                             }
+                            grafica_prueba["produccion"] = self.coord_marketing.productor.preparar_plan(
+                                marca, guion_prueba, grafica_prueba, tendencia, "reel"
+                            )
                             prueba_id = f"PZA-{uuid.uuid4().hex[:8].upper()}"
                             borrador_prueba = {
                                 "id": prueba_id,
@@ -892,7 +912,7 @@ class AgenteDirector:
         )
 
         resultado = await self.coord_marketing.publicador.publicar(
-            pieza, meta=self.meta, programado_para=dt_prog, ghl=self.ghl
+            pieza, meta=self.meta, programado_para=dt_prog, ghl=self.ghl, multired=self.multired
         )
         for red, r in resultado["resultados"].items():
             await self._log(
@@ -961,6 +981,9 @@ class AgenteDirector:
         nueva_grafica = await self.coord_marketing.graficas.disenar(
             marca, nuevo_guion, pieza["tendencia"], pieza["tipo"], nota_ajuste=nota
         )
+        nueva_grafica["produccion"] = self.coord_marketing.productor.preparar_plan(
+            marca, nuevo_guion, nueva_grafica, pieza["tendencia"], pieza["tipo"]
+        )
 
         borrador = {**pieza, "guion": nuevo_guion, "grafica": nueva_grafica, "estado": "pendiente_autorizacion"}
         await self._actualizar_agente("calidad", "procesando", f"Re-auditando {pieza_id}", 85, marca=marca)
@@ -1015,6 +1038,187 @@ class AgenteDirector:
         )
         await self._emitir_sincronizacion()
         return pieza
+
+    # --- MARKETING: PLAN DE PRODUCCIÓN VIRAL 9:16 Y CONECTOR DE RENDERIZADO LOCAL ---
+    def estado_herramientas_marketing(self) -> dict[str, Any]:
+        ahora_ts = datetime.now().timestamp()
+        en_linea = (ahora_ts - float(self._worker_video.get("ultimo_ping_ts") or 0.0)) < 95.0
+        piezas = self.memory.listar_piezas()
+        reels_pend = 0
+        reels_solicitados = 0
+        reels_listos = 0
+        for p in piezas:
+            if p.get("estado") == "descartado" or p.get("tipo") != "reel":
+                continue
+            g = p.get("grafica") or {}
+            prod = g.get("produccion") or {}
+            if g.get("media_url") or prod.get("estado") == "listo":
+                reels_listos += 1
+            elif prod.get("estado") in ("solicitado", "en_render"):
+                reels_solicitados += 1
+            else:
+                reels_pend += 1
+
+        meta_est = self.meta.estado()
+        multired_est = self.multired.estado()
+        return {
+            "gemini": {
+                "activo": bool(self.llm.disponible),
+                "modelo": self.llm.estado().get("modelo", ""),
+            },
+            "meta": {
+                "activo": bool(meta_est.get("token")),
+                "marcas": meta_est.get("marcas", {}),
+            },
+            "multired": multired_est,
+            "ghl": self.ghl.estado(),
+            "supabase": self.supabase.estado(),
+            "worker_video": {
+                "en_linea": en_linea,
+                "ultimo_ping": self._worker_video.get("ultimo_ping", ""),
+                "host": self._worker_video.get("host", ""),
+                "directorio_aislado": self._worker_video.get("directorio_aislado") or "data/render_queue",
+                "herramientas": self._worker_video.get("herramientas", []),
+                "renders_completados": int(self._worker_video.get("renders_completados") or 0),
+                "cola": {
+                    "solicitados": reels_solicitados,
+                    "pendientes_sin_video": reels_pend,
+                    "listos_con_video": reels_listos,
+                },
+            },
+        }
+
+    async def registrar_heartbeat_worker(self, datos: dict[str, Any]) -> dict[str, Any]:
+        ahora = datetime.now()
+        self._worker_video["ultimo_ping_ts"] = ahora.timestamp()
+        self._worker_video["ultimo_ping"] = ahora.strftime("%Y-%m-%d %H:%M:%S")
+        self._worker_video["host"] = str(datos.get("host") or "PC Local")[:80]
+        dir_aisl = str(datos.get("directorio_aislado") or "").strip()
+        if dir_aisl:
+            self._worker_video["directorio_aislado"] = dir_aisl[:180]
+        herrs = datos.get("herramientas")
+        if isinstance(herrs, list):
+            self._worker_video["herramientas"] = [str(x)[:40] for x in herrs[:16]]
+        await self._emitir_sincronizacion()
+        return self.estado_herramientas_marketing()
+
+    def listar_cola_produccion(
+        self, solo_solicitados: bool = False, tipo: str = "reel", limite: int = 30
+    ) -> list[dict[str, Any]]:
+        self.config = self._cargar_config()
+        self.marcas_por_id = {m["id"]: m for m in self.config["marcas"]}
+        piezas = self.memory.listar_piezas()
+        salida: list[dict[str, Any]] = []
+        for p in piezas:
+            if p.get("estado") in ("descartado", "publicado"):
+                continue
+            if tipo and tipo != "todos" and p.get("tipo") != tipo:
+                continue
+            g = dict(p.get("grafica") or {})
+            prod = dict(g.get("produccion") or {})
+            if g.get("media_url") and prod.get("estado") == "listo":
+                continue
+            if solo_solicitados and prod.get("estado") != "solicitado":
+                continue
+            marca = self.marcas_por_id.get(p["marca_id"])
+            if not prod and marca:
+                prod = self.coord_marketing.productor.preparar_plan(
+                    marca, p.get("guion") or {}, g, p.get("tendencia") or {}, p.get("tipo", "reel")
+                )
+            salida.append(
+                {
+                    "id": p["id"],
+                    "marca_id": p["marca_id"],
+                    "marca_nombre": p["marca_nombre"],
+                    "tipo": p["tipo"],
+                    "titulo": p["titulo"],
+                    "estado_pieza": p["estado"],
+                    "programado_para": p.get("programado_para", ""),
+                    "guion": p.get("guion") or {},
+                    "grafica": {**g, "produccion": prod},
+                    "marca": marca or {},
+                }
+            )
+            if len(salida) >= limite:
+                break
+        salida.sort(key=lambda x: 0 if (x["grafica"].get("produccion") or {}).get("estado") == "solicitado" else 1)
+        return salida
+
+    async def actualizar_produccion_pieza(
+        self, pieza_id: str, datos: dict[str, Any]
+    ) -> dict[str, Any] | None:
+        pieza = self.memory.obtener_pieza(pieza_id)
+        if not pieza:
+            return None
+        marca = self.marcas_por_id.get(pieza["marca_id"])
+        grafica = dict(pieza.get("grafica") or {})
+        prod = dict(grafica.get("produccion") or {})
+        if not prod and marca:
+            prod = self.coord_marketing.productor.preparar_plan(
+                marca, pieza.get("guion") or {}, grafica, pieza.get("tendencia") or {}, pieza.get("tipo", "reel")
+            )
+
+        media_url = str(datos.get("media_url") or "").strip()
+        if media_url:
+            grafica["media_url"] = media_url
+
+        estado_prod = str(datos.get("estado") or "").strip().lower()
+        if estado_prod in ("pendiente", "solicitado", "en_render", "listo", "error"):
+            prod["estado"] = estado_prod
+        elif media_url:
+            prod["estado"] = "listo"
+
+        for campo in (
+            "duracion_seg", "peso_mb", "motor_voz", "palabras_subtituladas",
+            "bpm", "error", "archivo_local", "directorio_aislado",
+        ):
+            if campo in datos and datos[campo] is not None:
+                prod[campo] = datos[campo]
+        prod["actualizado_en"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        grafica["produccion"] = prod
+
+        pieza_act = self.memory.actualizar_estado_pieza(
+            pieza_id, pieza["estado"], grafica=grafica
+        )
+        if not pieza_act:
+            return None
+
+        if prod.get("estado") == "listo":
+            self._worker_video["renders_completados"] = int(self._worker_video.get("renders_completados") or 0) + 1
+            detalle_peso = f" ({prod['peso_mb']} MB · {prod.get('duracion_seg', '?')}s)" if prod.get("peso_mb") else ""
+            await self._log(
+                "graficas",
+                f"Video final 9:16 listo para {pieza_id}{detalle_peso}. Disponible para vista previa y publicación.",
+                marca_id=pieza["marca_id"],
+                nivel="exito",
+                departamento="marketing",
+            )
+        elif prod.get("estado") == "solicitado":
+            await self._log(
+                "coord_marketing",
+                f"{pieza_id} enviada a la cola aislada de producción 9:16 (Worker Local).",
+                marca_id=pieza["marca_id"],
+                nivel="info",
+                departamento="marketing",
+            )
+        elif prod.get("estado") == "error":
+            await self._log(
+                "graficas",
+                f"Error de producción en {pieza_id}: {str(prod.get('error') or 'revisar worker')[:140]}",
+                marca_id=pieza["marca_id"],
+                nivel="alerta",
+                departamento="marketing",
+            )
+
+        await self.broadcast(
+            {
+                "tipo": "pieza_actualizada",
+                "pieza": pieza_act,
+                "resumen": self.memory.resumen_hoy(),
+            }
+        )
+        await self._emitir_sincronizacion()
+        return pieza_act
 
     # --- FINANZAS PERSONALES, CONVERSACIÓN Y PRESUPUESTOS ---
     def estado_personal(self) -> dict[str, Any]:
@@ -1834,7 +2038,9 @@ class AgenteDirector:
                         if isinstance(info, dict) and info.get("estado") == "programado_cola"
                     ]
                     if redes_pend:
-                        res = await self.coord_marketing.publicador.publicar(p, meta=self.meta, solo_redes=redes_pend)
+                        res = await self.coord_marketing.publicador.publicar(
+                            p, meta=self.meta, solo_redes=redes_pend, multired=self.multired
+                        )
                         prog_prev.update(res["resultados"])
                         for red, r in res["resultados"].items():
                             await self._log(

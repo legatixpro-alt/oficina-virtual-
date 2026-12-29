@@ -18,6 +18,7 @@ class AgentePublicador:
         programado_para: datetime | None = None,
         solo_redes: list[str] | None = None,
         ghl: Any = None,
+        multired: Any = None,
     ) -> dict[str, Any]:
         if pieza.get("estado") not in ("autorizado", "programado"):
             raise PermissionError("Bloqueo de seguridad activo: se requiere autorización explícita antes de publicar.")
@@ -33,7 +34,19 @@ class AgentePublicador:
 
         for red in redes:
             if red == "tiktok":
-                resultados[red] = {"estado": "no_conectado", "mensaje": "TikTok aún no está conectado."}
+                if multired is not None:
+                    resultados[red] = await multired.publicar(
+                        red,
+                        pieza,
+                        copies.get(red, ""),
+                        media_url,
+                        programado_para=programado_para,
+                    )
+                else:
+                    resultados[red] = {
+                        "estado": "no_conectado",
+                        "mensaje": "TikTok pendiente de conectar (configura MULTIRRED_API_URL o TIKTOK_ACCESS_TOKEN).",
+                    }
             elif meta is not None and meta.configurado_para(marca_id, red):
                 resultados[red] = await meta.publicar(
                     red,
