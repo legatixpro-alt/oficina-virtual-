@@ -429,6 +429,11 @@ class OficinaApp:
             app_["supervision"].cancel()
             app_["programador"].cancel()
 
+        async def no_cache_ui(request: web.Request, response: web.StreamResponse) -> None:
+            if request.path == "/" or request.path.startswith("/ui/"):
+                response.headers["Cache-Control"] = "no-cache, must-revalidate"
+
+        app.on_response_prepare.append(no_cache_ui)
         app.on_startup.append(iniciar_supervision)
         app.on_cleanup.append(detener_supervision)
         return app
